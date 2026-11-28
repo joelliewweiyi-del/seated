@@ -143,6 +143,8 @@ export async function bookInBrowser(
   partySize: number,
   guest: Guest,
   maxDepositCents = 0,
+  /** A screenshot path: walk every step, fill the guest page, then stop before submit. Nothing is sent. */
+  dryRun?: string,
 ): Promise<BookResult> {
   const phone = dutchPhone(guest.phone);
   if (!phone) return { ok: false, error: 'Tebi auto-book needs a Dutch phone number (+31) in Settings' };
@@ -254,6 +256,10 @@ export async function bookInBrowser(
     await page.locator('input[name=email]').fill(guest.email);
     await page.locator('input[name=phone]').fill(phone);
 
+    if (dryRun) {
+      await page.screenshot({ path: dryRun, fullPage: true });
+      return { ok: false, error: `Dry run: stopped before submit. Option "${option.name}", deposit ${euros(option.depositCents)}` };
+    }
     step = 'submit';
     submitted = true;
     await page.locator('button[type=submit]').click();
