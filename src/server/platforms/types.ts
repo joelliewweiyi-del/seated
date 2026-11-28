@@ -40,7 +40,8 @@ export interface Guest {
 }
 
 export type BookResult =
-  | { ok: true; reference: string; paymentUrl: string | null }
+  /** payError: Seated tried to pay the deposit and could not; the table is still held. */
+  | { ok: true; reference: string; paymentUrl: string | null; payError?: string }
   /** uncertain: the request may have reached the platform; a booking may exist. Never retry. */
   | { ok: false; error: string; uncertain?: boolean };
 

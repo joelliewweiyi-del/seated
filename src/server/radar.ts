@@ -470,7 +470,7 @@ ${summarize(taken)}`,
         status: result.paymentUrl ? 'needs_payment' : 'booked',
         reference: result.reference,
         paymentUrl: result.paymentUrl,
-        error: null,
+        error: result.payError ?? null,
       });
       store.updateWatch(watch.id, { status: 'booked' });
       store.closeAllSightings(watch.id, this.now().toISOString());
@@ -499,7 +499,7 @@ ${summarize(taken)}`,
       b.status === 'needs_payment'
         ? {
             title: `Held: ${b.restaurantName}. Pay the deposit to confirm`,
-            body: `${when}\nThe table is held until you pay. Tap to pay.`,
+            body: `${when}\n${b.error ? `${b.error}\n` : ''}The table is held until you pay. Tap to pay.`,
             url: b.paymentUrl ?? undefined,
             priority: 'max' as const,
             tags: ['credit_card'],

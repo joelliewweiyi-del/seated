@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findTebiUid, tebi, toSlots } from '../src/server/platforms/tebi';
-import { chooseOption, dutchPhone, isOurOptions, monthLabel, readAnswer, readOptions, refusal, whyNone } from '../src/server/platforms/tebi-browser';
+import { adyenStep, buttonCents, chooseOption, dutchPhone, isOurOptions, monthLabel, readAnswer, readOptions, refusal, whyNone } from '../src/server/platforms/tebi-browser';
 import type { Restaurant } from '../src/server/platforms/types';
 
 // Recorded from Bacalar (Amsterdam) on 6 Oct 2026. Tests never call Tebi.
@@ -52,8 +52,8 @@ describe('Tebi booking', () => {
     const calls: string[] = [];
     const platform = tebi({
       maxDepositCents: 4000,
-      bookImpl: async (uid, date, time, party, _guest, cap) => {
-        calls.push(`${uid} ${date} ${time} ${party} cap=${cap}`);
+      bookImpl: async (uid, date, time, party, _guest, opts) => {
+        calls.push(`${uid} ${date} ${time} ${party} cap=${opts?.maxDepositCents}`);
         return { ok: true, reference: 'R1', paymentUrl: null };
       },
     });
@@ -61,10 +61,28 @@ describe('Tebi booking', () => {
     expect(calls).toEqual([`${OLD} 2026-10-24 20:30 2 cap=4000`]);
   });
 
-  it('never agrees to a deposit unless the limit is set: the default is 0', async () => {
-    const caps: number[] = [];
-    await tebi({ bookImpl: async (...a) => (caps.push(a[5]!), { ok: false, error: 'x' }) }).book!(bacalar, '2026-10-24', '20:30', 2, guest);
-    expect(caps).toEqual([0]);
+  it('never agrees to a deposit or pays one unless told to: the defaults are 0 and no card', async () => {
+    const opts: unknown[] = [];
+    await tebi({ bookImpl: async (...a) => (opts.push(a[5]), { ok: false, error: 'x' }) }).book!(bacalar, '2026-10-24', '20:30', 2, guest);
+    expect(opts).toEqual([{ maxDepositCents: 0, payCard: '' }]);
+  });
+
+  it('pays only when the pay button asks exactly the deposit', () => {
+    expect(buttonCents('Betaal € 40,00')).toBe(4000);
+    expect(buttonCents('Pay €1.040,50')).toBe(104050);
+    expect(buttonCents('Pay €40.00')).toBe(4000);
+    expect(buttonCents('Betaal €40')).toBe(4000);
+    expect(buttonCents('Betalen')).toBeNull();
+  });
+
+  it('stops at a 3-D Secure challenge but lets a fingerprint run, and pays only on Authorised', () => {
+    expect(adyenStep({ action: { type: 'threeDS2', subtype: 'fingerprint' } })).toBeNull();
+    expect(adyenStep({ action: { type: 'threeDS2', subtype: 'challenge' } })).toEqual({ stop: 'the bank asks you to approve the payment (3-D Secure)' });
+    expect(adyenStep({ action: { type: 'redirect' } })).toHaveProperty('stop');
+    expect(adyenStep({ resultCode: 'Authorised' })).toEqual({ paid: true });
+    expect(adyenStep({ resultCode: 'Refused', refusalReason: 'Not enough balance' })).toEqual({ stop: 'the bank refused the card (Not enough balance)' });
+    expect(adyenStep({ resultCode: 'Pending' })).toHaveProperty('stop');
+    expect(adyenStep({ sessionData: 'x' })).toBeNull();
   });
 
   // Recorded from Bacalar on 23 Oct 2026, for 24 Oct at 20:30, 2 people.

@@ -501,6 +501,24 @@ describe('found in review round 2 (Codex, Oct 2026)', () => {
     expect(n.sent.filter((t) => t.startsWith('Held:'))).toHaveLength(1);
   });
 
+  it('tells why Seated could not pay the deposit, so you pay from the push before the hold runs out', async () => {
+    const demo = demoPlatform();
+    const { store, notifier, radar, watch } = setup({
+      autoBookEnabled: true,
+      platform: {
+        ...demo,
+        book: async () => ({ ok: true, reference: 'D1', paymentUrl: 'https://pay.example/1', payError: 'Seated could not pay: 3-D Secure.' }),
+      },
+    });
+    watch({ autoBook: true });
+    demo.open('klepel', FRI, '19:30');
+    await radar.tick({ all: true });
+    expect(store.listBookings()[0]).toMatchObject({ status: 'needs_payment', paymentUrl: 'https://pay.example/1' });
+    const held = notifier.sent.find((n) => n.title.startsWith('Held:'))!;
+    expect(held.body).toContain('Seated could not pay: 3-D Secure.');
+    expect(held.url).toBe('https://pay.example/1');
+  });
+
   it('does not treat a quick reopen as "already pushed" when the first push failed', async () => {
     const { demo, radar, watch, advance } = setup();
     const n = flakyNotifier(radar);

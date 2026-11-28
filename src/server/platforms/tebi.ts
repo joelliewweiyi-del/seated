@@ -44,6 +44,8 @@ export interface TebiOptions {
   bookImpl?: typeof bookInBrowser;
   /** The highest deposit Seated may agree to for one booking, in cents. 0 means never. */
   maxDepositCents?: number;
+  /** 1Password item of the card that pays the deposit. Empty: never pay. */
+  payCard?: string;
 }
 
 export function tebi({
@@ -52,6 +54,7 @@ export function tebi({
   onUidChange,
   bookImpl = bookInBrowser,
   maxDepositCents = 0,
+  payCard = '',
 }: TebiOptions = {}): Platform {
   let lastRequestAt = 0;
   const current = new Map<string, string>(); // restaurant id -> latest known ledger id
@@ -150,7 +153,7 @@ export function tebi({
     },
 
     book(restaurant, date, time, partySize, guest) {
-      return bookImpl(uidOf(restaurant), date, time, partySize, guest, maxDepositCents);
+      return bookImpl(uidOf(restaurant), date, time, partySize, guest, { maxDepositCents, payCard });
     },
   };
 }

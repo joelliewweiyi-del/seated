@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import type { Page } from 'playwright-core';
 import type { BookResult, Guest } from './types.js';
 
 // Books a Tebi table through Tebi's own booking page in Chrome (Joel's decision, 23 Oct 2026).
@@ -8,6 +11,8 @@ import type { BookResult, Guest } from './types.js';
 const BOOKING_PAGE = 'https://live.tebi.co/ecom/reservations';
 const STEP_MS = 10_000;
 const ANSWER_MS = 30_000;
+/** Adyen's answer to a card payment, 3-D Secure fingerprint included. */
+const PAY_MS = 90_000;
 
 /** Bar seats are not a table. Joel wants a seat at a table (23 Oct 2026). */
 const NOT_A_TABLE = /\bbar\b|cocktail|counter|toog/i;
@@ -127,6 +132,84 @@ export function readAnswer(status: number | null, body: string, paymentUrl: stri
   return { ok: false, uncertain: true, error: `Tebi answered ${status} after submitting` };
 }
 
+/** The amount on Adyen's pay button in cents ("Betaal € 40,00" is 4000), or null when it shows none. */
+export function buttonCents(text: string): number | null {
+  const m = text.match(/€\s?(\d[\d.,]*)/);
+  if (!m) return null;
+  const amount = m[1]!.replace(/[.,]$/, '');
+  const digits = Number(amount.replace(/\D/g, ''));
+  return /[.,]\d{2}$/.test(amount) ? digits : digits * 100;
+}
+
+/**
+ * Reads one Adyen answer to a payment (`/payments` or `/paymentDetails`): paid, a reason to stop,
+ * or null to keep waiting. A 3-D Secure fingerprint runs by itself; a challenge needs the card
+ * holder, so Seated stops there and the push carries the payment link.
+ */
+export function adyenStep(body: unknown): { paid: true } | { stop: string } | null {
+  const b = body as { resultCode?: string; refusalReason?: string; action?: { type?: string; subtype?: string } } | null;
+  if (b?.action) {
+    if (b.action.type === 'threeDS2' && b.action.subtype === 'fingerprint') return null;
+    return { stop: 'the bank asks you to approve the payment (3-D Secure)' };
+  }
+  if (!b?.resultCode) return null;
+  if (b.resultCode === 'Authorised') return { paid: true };
+  if (b.resultCode === 'Refused') return { stop: `the bank refused the card${b.refusalReason ? ` (${b.refusalReason})` : ''}` };
+  return { stop: `the payment ended as "${b.resultCode}"` };
+}
+
+interface Card {
+  number: string;
+  expiry: string;
+  cvc: string;
+}
+
+/** Reads the card from 1Password at the moment of paying, so it never sits in a file, the database or a log. */
+async function readCard(item: string): Promise<Card> {
+  const read = async (field: string) => (await promisify(execFile)('op', ['read', `${item}/${field}`])).stdout.trim();
+  return { number: await read('number'), expiry: await read('expiry'), cvc: await read('cvc') };
+}
+
+/**
+ * Pays the deposit on Tebi's Adyen checkout (Joel, 28 Nov 2026: "completely headless and automatic",
+ * with a virtual card of his). No tip; pays only when the button asks exactly the deposit.
+ * Returns null when Adyen says Authorised, else why not.
+ */
+async function payDeposit(page: Page, depositCents: number, card: Card, holder: string): Promise<string | null> {
+  const state: { outcome: { paid: true } | { stop: string } | null } = { outcome: null };
+  page.on('response', async (res) => {
+    if (state.outcome || res.request().method() !== 'POST' || !/checkoutshopper.*\/(payments|paymentDetails)/.test(res.url())) return;
+    state.outcome = adyenStep(await res.json().catch(() => null));
+  });
+
+  const noTip = page.getByTestId('tipping-no-tip-btn');
+  if (await noTip.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await noTip.click();
+
+  const field = (name: string) => page.frameLocator(`[data-cse="${name}"] iframe`).locator('input');
+  const number = field('encryptedCardNumber');
+  if (!(await number.waitFor({ timeout: 8_000 }).then(() => true, () => false))) {
+    // Drop-in lists the methods first: open the card one.
+    await page.locator('.adyen-checkout__payment-method--scheme, .adyen-checkout__payment-method--card').locator('.adyen-checkout__payment-method__header').first().click();
+    await number.waitFor({ timeout: 15_000 });
+  }
+  await number.pressSequentially(card.number, { delay: 40 });
+  await field('encryptedExpiryDate').pressSequentially(card.expiry.replace(/\D/g, ''), { delay: 40 });
+  await field('encryptedSecurityCode').pressSequentially(card.cvc, { delay: 40 });
+  const name = page.locator('input[name="holderName"]');
+  if (await name.isVisible().catch(() => false)) await name.fill(holder);
+
+  const pay = page.locator('.adyen-checkout__button--pay:visible').first();
+  const cents = buttonCents(await pay.innerText());
+  if (cents !== depositCents) {
+    return `the pay button asks ${cents === null ? 'an unknown amount' : euros(cents)}, the deposit is ${euros(depositCents)}`;
+  }
+  await pay.click();
+  const deadline = Date.now() + PAY_MS;
+  while (!state.outcome && Date.now() < deadline) await page.waitForTimeout(250);
+  if (!state.outcome) return 'no answer from the payment within 90 seconds. The link shows whether it went through';
+  return 'paid' in state.outcome ? null : state.outcome.stop;
+}
+
 /** The month header on Tebi's date page, for example "oktober 2026". */
 export function monthLabel(date: string): string {
   const [y, m] = date.split('-').map(Number);
@@ -142,9 +225,17 @@ export async function bookInBrowser(
   time: string,
   partySize: number,
   guest: Guest,
-  maxDepositCents = 0,
-  /** A screenshot path: walk every step, fill the guest page, then stop before submit. Nothing is sent. */
-  dryRun?: string,
+  {
+    maxDepositCents = 0,
+    dryRun,
+    payCard = '',
+  }: {
+    maxDepositCents?: number;
+    /** A screenshot path: walk every step, fill the guest page, then stop before submit. Nothing is sent. */
+    dryRun?: string;
+    /** 1Password item of the card that pays the deposit. Empty: leave the payment to the guest. */
+    payCard?: string;
+  } = {},
 ): Promise<BookResult> {
   const phone = dutchPhone(guest.phone);
   if (!phone) return { ok: false, error: 'Tebi auto-book needs a Dutch phone number (+31) in Settings' };
@@ -272,7 +363,18 @@ export async function bookInBrowser(
     if (option.depositCents > 0 && status !== null && status < 300) {
       paymentUrl = await page.waitForURL(/[?&]token=/, { timeout: 15_000 }).then(() => page.url(), () => null);
     }
-    return readAnswer(status, body, paymentUrl);
+    const result = readAnswer(status, body, paymentUrl);
+    if (!result.ok || !result.paymentUrl || !payCard) return result;
+
+    // The table is held. A failure from here on leaves it held, and the push carries the payment link.
+    try {
+      // The reservation exists; the payment page makes its own calls to Tebi.
+      await page.unroute('**/api/reservations-guest/**');
+      const why = await payDeposit(page, option.depositCents, await readCard(payCard), `${guest.firstName} ${guest.lastName}`);
+      return why ? { ...result, payError: `Seated could not pay: ${why}.` } : { ...result, paymentUrl: null };
+    } catch (e) {
+      return { ...result, payError: `Seated's payment stopped: ${(e as Error).message.split('\n')[0]}. The link shows whether it went through.` };
+    }
   } catch (e) {
     const msg = (e as Error).message.split('\n')[0];
     // Before submit nothing was sent, so a failure there is a clear "not booked".

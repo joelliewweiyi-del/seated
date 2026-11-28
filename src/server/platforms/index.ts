@@ -11,10 +11,11 @@ import type { Platform } from './types.js';
 export function createPlatforms({
   onUidChange,
   maxDepositCents = 0,
-}: { onUidChange?: (restaurantId: string, uid: string) => void; maxDepositCents?: number } = {}): Record<string, Platform> {
+  payCard = '',
+}: { onUidChange?: (restaurantId: string, uid: string) => void; maxDepositCents?: number; payCard?: string } = {}): Record<string, Platform> {
   return {
     formitable: formitable(),
-    tebi: tebi({ onUidChange, maxDepositCents }),
+    tebi: tebi({ onUidChange, maxDepositCents, payCard }),
     sevenrooms: sevenrooms(),
     guestplan: guestplan(),
     zenchef: zenchef(),

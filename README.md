@@ -136,7 +136,7 @@ Seated has these guards against bookings you did not want:
 - If the booking system does not answer clearly (for example, a timeout), Seated assumes the booking may exist. It pauses the watch and asks you to check your email.
 - Seated books at most one table per evening, across all watches.
 - Seated makes at most one automatic booking in 24 hours.
-- Seated never books a table that asks for a deposit, a prepayment or a no-show fee, with one exception. On Tebi, set `AUTOBOOK_MAX_DEPOSIT` (euros for the whole party) to let Seated book a table with a deposit up to that amount. Tebi then holds the table until you pay. The push opens the payment page, and Seated never pays itself.
+- Seated never books a table that asks for a deposit, a prepayment or a no-show fee, with one exception. On Tebi, set `AUTOBOOK_MAX_DEPOSIT` (euros for the whole party) to let Seated book a table with a deposit up to that amount. Tebi then holds the table until you pay. The push opens the payment page. With `PAY_CARD` (a 1Password item with `number`, `expiry` and `cvc`), Seated pays the deposit itself; when the bank asks for approval (3-D Secure) or the payment fails, the push carries the reason and the payment link.
 
 `POST /api/watches/:id/got-it` records a table you booked yourself: Seated stops the watch and counts the table as a win.
 

@@ -37,6 +37,8 @@ export const config = {
   autoBookEnabled: !observe && (demo || process.env.AUTOBOOK === 'true'),
   /** The highest deposit auto-book may agree to for one booking, in euros (Tebi). 0 = never. You pay it from the push. */
   maxDepositCents: Math.round(num(process.env.AUTOBOOK_MAX_DEPOSIT, 0) * 100),
+  /** 1Password item of the card that pays a Tebi deposit (fields number, expiry, cvc). Empty: Seated never pays. */
+  payCard: process.env.PAY_CARD || '',
   password: process.env.SEATED_PASSWORD || '',
   /** Optional: a URL pinged after each check (healthchecks.io and similar). If the pings stop, you get an alert. */
   healthcheckUrl: process.env.HEALTHCHECK_URL || '',
