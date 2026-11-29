@@ -23,9 +23,8 @@ const G = (genz, mill) => (MILL ? mill : genz);
 /** STYLE=real: looks like a screen recording someone posted (Joel, 24 Nov 2026: "reads too much like a script", "not just
  * text but how it's shown"; then "POV is too small. Too much going on"; then the storyboard "choose your character,
  * Fashion, Fashion Baddie, show all her places"): a status bar over the page, taps, one hook line and one reaction.
- * Since 29 Nov 2026 her picks open as Your list, where the thumb types and adds ADD (default nnea; the hero too if it is
- * not one of her picks), then "Show my list on the map" (Joel: "a new prod vid with the UI").
- * Phone only; HERO and ADD must be free on DAY (kamer-bar with DAY=2026-12-04). The bar is written as $F/bar-top.png; encode with
+ * Since 29 Nov 2026 her picks open as Your list, then "Show my list on the map" (Joel: "a new prod vid with the UI").
+ * Phone only; HERO must be one of her picks and free on DAY (kamer-bar with DAY=2026-12-04). The bar is written as $F/bar-top.png; encode with
  * -i frames/%05d.png -i bar-top.png -filter_complex "[0]scale=1080:1848:flags=lanczos[v];[1][v]vstack=2". */
 const REAL = PHONE && process.env.STYLE === 'real';
 const BAR_TOP = 24; // CSS px of the phone's status bar
@@ -341,27 +340,12 @@ if (REAL) {
   p = await tapOn(C0, '[role=dialog] .choice.scene', '^Fashion$');
   for (let i = 0; i < secs(1.4); i++) await real(C0, { dots: tapDot(p, i / FPS + 0.12, 0.12) });
   // 4. Fashion Baddie: her picks come up as your own list (mylist.tsx; Joel, 28 Nov 2026: "a screen with a suggested
-  // list and then a field where they can add a restaurant"); a thumb types a name and adds it (the hero if it is not
-  // one of her picks, and ADD, default nnea), then shows the list on the map, which flies to it and lists it. (4.9 to about 13 s)
+  // list ..."), then shows the list on the map, which flies to it and lists it. No typing: adding a place she would not
+  // pick and then booking another read wrong (Joel, 29 Nov 2026: "just skip that"). (4.9 to about 10 s)
   p = await tapOn(C0, '[role=dialog] .choice.archetype', '^Fashion Baddie');
-  for (let i = 0; i < secs(1.5); i++) await real(C0, { dots: tapDot(p, i / FPS + 0.12, 0.12) });
-  const onList = (name) => page.evaluate((name) => [...document.querySelectorAll('[role=dialog] .mylist-rows[aria-label="Your list"] .nm')].some((x) => x.textContent === name), name);
-  const addName = await page.evaluate(async (id) => (await (await fetch('/map/data.json')).json()).restaurants.find((r) => r.id === id)?.name, process.env.ADD ?? 'nnea');
-  if (!addName) throw new Error(`ADD=${process.env.ADD ?? 'nnea'} is not on the map`);
-  for (const name of [facts.name, addName]) {
-    if (await onList(name)) continue;
-    p = await tapOn(C0, '[role=dialog] .mylist-add input');
-    await page.focus('[role=dialog] .mylist-add input');
-    for (let i = 0; i < secs(0.4); i++) await real(C0, { dots: tapDot(p, i / FPS + 0.12, 0.12) });
-    for (const ch of name.toLowerCase()) {
-      await page.keyboard.type(ch);
-      await hold(C0, 0.13);
-    }
-    await hold(C0, 0.6);
-    p = await tapOn(C0, '[role=dialog] .mylist-rows.found button', '^\\+ Add$');
-    for (let i = 0; i < secs(1.3); i++) await real(C0, { dots: tapDot(p, i / FPS + 0.12, 0.12) });
-    if (!(await onList(name))) throw new Error(`typing "${name}" and + Add did not put it on Your list (mylist.tsx)`);
-  }
+  for (let i = 0; i < secs(1.8); i++) await real(C0, { dots: tapDot(p, i / FPS + 0.12, 0.12) });
+  const onList = await page.evaluate((name) => [...document.querySelectorAll('[role=dialog] .mylist-rows[aria-label="Your list"] .nm')].some((x) => x.textContent === name), facts.name);
+  if (!onList) throw new Error(`${facts.name} is not one of the Fashion Baddie's picks: pick a HERO from her Your list`);
   await page.evaluate(() => { window.seatedMap.target = null; });
   p = await tapOn(C0, '[role=dialog] .result-actions button', '^Show my list on the map$');
   for (let i = 0; i < 6; i++) await page.evaluate(() => window.__film.step(1000 / 60)); // React renders, the lens frames
