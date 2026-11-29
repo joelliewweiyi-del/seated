@@ -25,7 +25,7 @@ const G = (genz, mill) => (MILL ? mill : genz);
  * Fashion, Fashion Baddie, show all her places"): a status bar over the page, taps, one hook line and one reaction.
  * Since 29 Nov 2026 her picks open as Your list, then "Show my list on the map" (Joel: "a new prod vid with the UI").
  * Phone only; HERO must be one of her picks and free on DAY (kamer-bar with DAY=2026-12-04). The bar is written as $F/bar-top.png; encode with
- * -i frames/%05d.png -i bar-top.png -filter_complex "[0]scale=1080:1848:flags=lanczos[v];[1][v]vstack=2". */
+ * -i frames/%05d.png -i bar-top.png -filter_complex "[0]scale=1080:1848:flags=lanczos[v];[1][v]vstack=2". Then for a phone: -profile:v high -level:v 4.2 and a silent AAC track (anullsrc), else an iPhone will not save it from WhatsApp (29 Nov 2026: level 6.0 came out by default). */
 const REAL = PHONE && process.env.STYLE === 'real';
 const BAR_TOP = 24; // CSS px of the phone's status bar
 const [W, H] = PHONE ? [360, REAL ? 640 - BAR_TOP : 640] : [960, 540];
