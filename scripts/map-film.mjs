@@ -7,6 +7,8 @@
 // FORMAT=phone 1440 x 2560, scale=1080:1920). The story: Friday, no reservation, the map, one hard-to-get place free
 // (HERO, default gitane; it must be free on the coming Friday in the snapshot), its Book button, the end card. Rendered on
 // a Friday itself, the map reads "tonight" and the card shows times.
+// X cut (16:9): F=<out dir> STYLE=x HERO=nnea node scripts/map-film.mjs, then encode as above at 1920 x 1080 with
+// -profile:v high -level:v 4.2, a silent AAC track and -movflags +faststart.
 import { chromium } from 'playwright';
 import { mkdirSync, rmSync } from 'node:fs';
 
@@ -19,7 +21,14 @@ const FPS = 60;
 const PHONE = process.env.FORMAT === 'phone';
 /** STYLE=millennial: the calmer cut (Joel, 24 Nov 2026: "a bit too gen z", "a millennial havermelk elite version"). */
 const MILL = process.env.STYLE === 'millennial';
-const G = (genz, mill) => (MILL ? mill : genz);
+/** STYLE=x: the cut for X (Joel, 5 Dec 2026: "specific for an audience on X"). Desktop 16:9, since X shows a 9:16 video
+ * small on a computer; the map is the first frame, since X shows it as the thumbnail and plays it muted; lines in white
+ * boxes as the apps draw text, no stickers. Same story as the other cuts. */
+const XS = process.env.STYLE === 'x';
+if (XS && process.env.FORMAT === 'phone') throw new Error('STYLE=x is the 16:9 cut: leave FORMAT unset');
+/** Calm motion: words fade up, no overshoot (millennial and X). */
+const CALM = MILL || XS;
+const G = (genz, mill, x = mill) => (XS ? x : MILL ? mill : genz);
 /** STYLE=real: looks like a screen recording someone posted (Joel, 24 Nov 2026: "reads too much like a script", "not just
  * text but how it's shown"; then "POV is too small. Too much going on"; then the storyboard "choose your character,
  * Fashion, Fashion Baddie, show all her places"): a status bar over the page, taps, one hook line and one reaction.
@@ -119,6 +128,11 @@ await page.addStyleTag({
   #film.phone .pop.mill.dark { font-size: 36px; }
   #film .pop.mill.dark div { background: none; box-shadow: none; }
   #film.phone .pop.mill { font-size: 29px; }
+  /* X: lines as the apps draw text, black on white boxes, big enough to read on a phone at 16:9. */
+  #film .pop.xs { font: 700 34px/1.22 -apple-system, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif; letter-spacing: -0.015em; color: #111; text-shadow: none; }
+  #film .pop.xs div { display: table; margin: 6px auto; background: #fff; padding: 0.1em 0.42em 0.16em; border-radius: 10px; box-shadow: 0 6px 18px rgba(29,26,36,.22); }
+  #film .pop.xs .hl { color: #0f766e; }
+  #film .pop.xs span { margin-right: 0.24em; } #film .pop.xs span:last-child { margin-right: 0; }
   #film .stk { position: absolute; font-size: 88px; line-height: 1; transform-origin: 50% 50%; filter: drop-shadow(0 6px 10px rgba(29,26,36,.35)); }
   #film.phone .stk { font-size: 72px; }
   #film .ring { position: absolute; width: 10px; height: 10px; border: 3px solid #0f766e; border-radius: 50%; transform: translate(-50%, -50%); }
@@ -217,7 +231,7 @@ async function shoot(state) {
     show('s', ui.s, ui.sa ?? 0);
     const p = $('p');
     p.style.display = ui.pop ? '' : 'none';
-    if (ui.pop) { p.innerHTML = ui.pop.html; p.style.top = ui.pop.top; p.classList.toggle('dark', !!ui.pop.dark); p.classList.toggle('mill', !!ui.pop.mill); p.style.right = ui.pop.right ?? '0'; }
+    if (ui.pop) { p.innerHTML = ui.pop.html; p.style.top = ui.pop.top; p.classList.toggle('dark', !!ui.pop.dark); p.classList.toggle('mill', !!ui.pop.mill); p.classList.toggle('xs', !!ui.pop.xs); p.style.right = ui.pop.right ?? '0'; }
     const g = $('g');
     g.style.display = ui.stk ? '' : 'none';
     if (ui.stk) { g.textContent = ui.stk.emoji; g.style.left = ui.stk.x; g.style.top = ui.stk.y; g.style.transform = `translate(-50%, -50%) rotate(${ui.stk.r}deg) scale(${ui.stk.s})`; }
@@ -249,18 +263,18 @@ function pop(lines, t, t0, t1, top, o = {}) {
   const out = clamp01((t1 - t) / 0.3);
   const html = lines.map((line) => {
     // Millennial: the cream strip fades in with its line's first word, so no empty strip shows.
-    const strip = MILL ? ` style="opacity:${(ease(clamp01((t - t0 - 0.08 * i) / 0.5)) * out).toFixed(3)}"` : '';
+    const strip = CALM ? ` style="opacity:${(ease(clamp01((t - t0 - 0.08 * i) / 0.5)) * out).toFixed(3)}"` : '';
     return `<div${strip}>${line.split(' ').map((w) => {
     const hl = w.startsWith('*');
     w = w.replace(/\*$/, '');
     const dt = t - t0 - G(0.09, 0.08) * i++;
     const k = clamp01(dt / G(0.38, 0.5));
     const sc = dt <= 0 ? 0.3 : 0.3 + 0.7 * backOut(k);
-    if (MILL) return `<span${hl ? ' class="hl"' : ''} style="opacity:${dt <= 0 ? 0 : ease(k)};transform:translateY(${((1 - ease(k)) * 12).toFixed(2)}px)">${hl ? w.slice(1) : w}</span>`;
+    if (CALM) return `<span${hl ? ' class="hl"' : ''} style="opacity:${dt <= 0 ? 0 : ease(k)};transform:translateY(${((1 - ease(k)) * 12).toFixed(2)}px)">${hl ? w.slice(1) : w}</span>`;
     return `<span${hl ? ' class="hl"' : ''} style="opacity:${dt <= 0 ? 0 : Math.min(1, k * 3) * out};transform:scale(${sc.toFixed(3)})">${hl ? w.slice(1) : w}</span>`;
   }).join(' ')}</div>`;
   }).join('');
-  return { html, top, mill: MILL, ...o };
+  return { html, top, mill: MILL, xs: XS, ...o };
 }
 /** An emoji sticker that pops in tilted at (x, y) from t0 to t1. */
 const sticker = (emoji, t, t0, t1, x, y, r) => (t < t0 || t > t1 ? null : { emoji, x, y, r, s: (0.3 + 0.7 * backOut(clamp01((t - t0) / 0.38))) * clamp01((t1 - t) / 0.3) });
@@ -423,18 +437,23 @@ if (REAL) {
   }
 } else {
 // The cut (Joel, 24 Nov 2026: "GEN Z VIBES"; then "transitions a bit slower"): about 22 s. Captions pop word by word; stickers pop in tilted.
-const TOPCAP = PHONE ? '22%' : '20%';
+const TOPCAP = PHONE ? '22%' : XS ? '30%' : '20%'; // X: below the search bar
 const FREE_WHEN = tonight ? 'tonight' : 'rn';
 
-// Scene 1 (0 to 4.2 s): cream screen, three beats.
-for (let i = 0; i < secs(4.2); i++) {
+// Scene 1 (0 to 4.2 s): cream screen, three beats. X: the map from the first frame, the hook already up (about 3 s).
+if (XS) {
+  for (let i = 0; i < secs(3.0); i++) {
+    const t = i / FPS;
+    await shoot({ cam: C0, ui: UI({ top: 1, pop: pop(['friday 19:00 in amsterdam.', 'nobody booked anything.'], t, -1, 2.95, '44%') }) });
+  }
+} else for (let i = 0; i < secs(4.2); i++) {
   const t = i / FPS;
   await shoot({
     cam: C0,
     ui: UI({
       veil: 1,
       pop: pop(G(["it's friday", 'night'], ['friday,', '19:40.']), t, 0.2, 1.45, '45%', { dark: true }) ?? pop(G(['no rez.'], ['no reservation.']), t, 1.55, 2.75, '45%', { dark: true }) ?? pop(G(["we're", '*cooked'], ['the group chat', 'is getting *restless.*']), t, 2.85, 4.15, '45%', { dark: true }),
-      stk: MILL ? null : sticker('💀', t, 3.2, 4.15, PHONE ? '72%' : '62%', PHONE ? '60%' : '62%', 12),
+      stk: CALM ? null : sticker('💀', t, 3.2, 4.15, PHONE ? '72%' : '62%', PHONE ? '60%' : '62%', 12),
     }),
   });
 }
@@ -445,7 +464,7 @@ for (let i = 0; i < secs(2.2); i++) {
   const k = ease(clamp01(t / 0.9));
   await shoot({
     cam: camAt(C0, C1, ease(clamp01(t / 4.6))), // one move from here into the belt
-    ui: UI({ veil: 1 - k, top: clamp01((t - 0.6) / 0.4), pop: pop(G(['wait.', 'seated.food'], ['enter', '*seated.food']), t, 0.5, 2.2, TOPCAP), stk: MILL ? null : sticker('👀', t, 1.0, 2.2, PHONE ? '82%' : '64%', PHONE ? '14%' : '30%', -10) }),
+    ui: UI({ veil: XS ? 0 : 1 - k, top: XS ? 1 : clamp01((t - 0.6) / 0.4), pop: pop(G(['wait.', 'seated.food'], ['enter', '*seated.food'], ['*seated.food:', 'every free table on one map.']), t, XS ? 0.2 : 0.5, 2.2, TOPCAP), stk: CALM ? null : sticker('👀', t, 1.0, 2.2, PHONE ? '82%' : '64%', PHONE ? '14%' : '30%', -10) }),
   });
 }
 
@@ -454,7 +473,7 @@ for (let i = 0; i < secs(3.8); i++) {
   const t = i / FPS;
   await shoot({
     cam: camAt(C0, C1, ease(clamp01((t + 2.2) / 4.6))),
-    ui: UI({ top: 1, pop: pop(G([`${facts.free} tables`, `*free ${FREE_WHEN}`], [`${facts.free} tables, *free*`, tonight ? 'tonight.' : 'this friday.']), t, 0.3, 1.95, TOPCAP) ?? pop(G(['read live,', 'every 15 min'], ['read live from', 'their own systems.']), t, 2.05, 3.75, TOPCAP), stk: MILL ? null : sticker('🍽️', t, 0.8, 1.95, PHONE ? '80%' : '66%', PHONE ? '30%' : '28%', 8) }),
+    ui: UI({ top: 1, pop: pop(G([`${facts.free} tables`, `*free ${FREE_WHEN}`], [`${facts.free} tables, *free*`, tonight ? 'tonight.' : 'this friday.'], [`*${facts.free} places with a table`, tonight ? 'tonight.' : 'this friday.']), t, 0.3, 1.95, TOPCAP) ?? pop(G(['read live,', 'every 15 min'], ['read live from', 'their own systems.'], ['read every 15 minutes', 'from their own booking systems.']), t, 2.05, 3.75, TOPCAP), stk: CALM ? null : sticker('🍽️', t, 0.8, 1.95, PHONE ? '80%' : '66%', PHONE ? '30%' : '28%', 8) }),
   });
 }
 
@@ -467,7 +486,7 @@ const T0 = 1.3, TC = 2.0; // camera arrives, tap the sign
 const TS = TC + 1.5; // the card has been seen; it scrolls
 const TT = TS + 1.3; // tap the dinner time
 const TB = DINNER ? TT + 1.1 : TS + 1.4; // tap Book
-const CAPTOP = PHONE ? '18%' : '20%'; // two lines at most: the sign stands below them
+const CAPTOP = PHONE ? '18%' : XS ? '30%' : '20%'; // two lines at most: the sign stands below them
 const CAPRIGHT = PHONE ? '0' : '380px'; // clear of the wide card
 const findBook = () => page.evaluate(() => {
   const b = [...document.querySelectorAll('.side a, .side button')].find((x) => /^Book/.test(x.textContent.trim()));
@@ -538,8 +557,8 @@ for (let i = 0; i < secs(TB + 1.4); i++) {
       pop:
         pop(G([`${NAME}.`, '*never* free'], [`${NAME}.`, 'usually fully booked.']), t, 0.3, TS + 0.8, capTop, { right: capRight }) ??
         pop(G([DINNER ? `friday ${DINNER}?` : 'friday?', '*FREE'], [DINNER ? `friday, ${DINNER}.` : 'friday.', '*available.']), t, TS + 0.9, TB - 0.05, capTop, { right: capRight }) ??
-        pop(G(['*booked.'], ['booked.', '*natural wine* pending.']), t, TB, TB + 1.35, capTop, { right: capRight }),
-      stk: MILL ? null : sticker('🔥', t, 0.7, TS + 0.8, PHONE ? '82%' : '58%', PHONE ? '16%' : '12%', 10) ?? sticker('😭', t, TT - 0.3, TB - 0.05, PHONE ? '83%' : '58%', PHONE ? '16%' : '12%', -12) ?? sticker('✅', t, TB + 0.15, TB + 1.35, PHONE ? '80%' : '58%', PHONE ? '16%' : '12%', 8),
+        pop(G(['*booked.'], ['booked.', '*natural wine* pending.'], ['*booked.']), t, TB, TB + 1.35, capTop, { right: capRight }),
+      stk: CALM ? null : sticker('🔥', t, 0.7, TS + 0.8, PHONE ? '82%' : '58%', PHONE ? '16%' : '12%', 10) ?? sticker('😭', t, TT - 0.3, TB - 0.05, PHONE ? '83%' : '58%', PHONE ? '16%' : '12%', -12) ?? sticker('✅', t, TB + 0.15, TB + 1.35, PHONE ? '80%' : '58%', PHONE ? '16%' : '12%', 8),
     }),
   });
 }
@@ -547,7 +566,7 @@ for (let i = 0; i < secs(TB + 1.4); i++) {
 // Scene 5 (the last 4 s): the card goes, a slow pull out, the end card.
 const C4 = { ...tgt };
 const icon = await page.evaluate(() => document.querySelector('link[rel=icon]').href);
-const END = `<img src="${icon}" alt=""><b>seated.food</b><span>${G('friday night: secured', 'friday night, sorted.')}</span>`;
+const END = `<img src="${icon}" alt=""><b>seated.food</b><span>${G('friday night: secured', 'friday night, sorted.', 'every free table in amsterdam')}</span>`;
 let closed = false;
 for (let i = 0; i < secs(4.0); i++) {
   const t = i / FPS;
@@ -555,10 +574,10 @@ for (let i = 0; i < secs(4.0); i++) {
   const k = clamp01((t - 1.6) / 0.5);
   await shoot({
     cam: camAt(C4, C5, ease(clamp01(t / 1.9))),
-    ui: UI({ top: clamp01(1 - t / 0.45), side: closed ? 0 : clamp01(1 - t / 0.3), e: END, ea: Math.min(1, k * 2), veil: k * 0.6, stk: MILL ? sticker('🥂', t, 1.9, 4.0, PHONE ? '78%' : '62%', PHONE ? '40%' : '33%', 10) : sticker('✨', t, 1.9, 4.0, PHONE ? '78%' : '62%', PHONE ? '40%' : '33%', 14) }),
+    ui: UI({ top: clamp01(1 - t / 0.45), side: closed ? 0 : clamp01(1 - t / 0.3), e: END, ea: Math.min(1, k * 2), veil: k * 0.6, stk: XS ? null : MILL ? sticker('🥂', t, 1.9, 4.0, PHONE ? '78%' : '62%', PHONE ? '40%' : '33%', 10) : sticker('✨', t, 1.9, 4.0, PHONE ? '78%' : '62%', PHONE ? '40%' : '33%', 14) }),
   });
   // The end card pops with the same overshoot as the words.
-  await page.evaluate((sc) => { const e = document.getElementById('e'); e.style.transform = `translate(-50%, -50%) scale(${sc})`; }, t < 1.6 ? 0.3 : MILL ? 0.94 + 0.06 * ease(clamp01((t - 1.6) / 0.5)) : 0.3 + 0.7 * backOut(clamp01((t - 1.6) / 0.45)));
+  await page.evaluate((sc) => { const e = document.getElementById('e'); e.style.transform = `translate(-50%, -50%) scale(${sc})`; }, t < 1.6 ? 0.3 : CALM ? 0.94 + 0.06 * ease(clamp01((t - 1.6) / 0.5)) : 0.3 + 0.7 * backOut(clamp01((t - 1.6) / 0.45)));
 }
 
 }
