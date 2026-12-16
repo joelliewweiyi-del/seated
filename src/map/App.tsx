@@ -19,6 +19,8 @@ const STATUS_RANK: Record<Status, number> = { open: 300, later: 200, full: 100, 
 const ORDER: Status[] = ['open', 'later', 'full', 'none', 'closed', 'unknown'];
 /** Booking pages that take no date from a link: the guest picks the day there (Tebi, Guestplan, Frank). */
 const NO_DATE_LINK = new Set(['Tebi', 'Guestplan', 'Frank']);
+/** How long freed tables last, as the card says it: minutes under an hour and a half, else whole hours. */
+const formatPace = (min: number) => (min < 90 ? `~${min} min` : `~${Math.round(min / 60)} h`);
 const GROUP_WORD: Record<Status, string> = {
   open: 'Tables free',
   later: 'Not bookable yet',
@@ -968,6 +970,9 @@ function TopBar({ data, day, onPick, onAbout, you, onYou, children }: { data: Ma
  * answers were in the list at the other side of the screen: "It should be more intuitive below the search box, no?").
  * A pick opens the card and closes them; so does a click elsewhere or Escape. The words stay, and the box opens them again.
  */
+/** One tap fills the search with a question people ask (#4b): shown under an empty box while it has focus. */
+const QUICK_QUERIES = ['Under €50', 'Date night', 'Natural wine', 'Walk-in'] as const;
+
 function Find(p: {
   query: string;
   onQuery: (v: string) => void;
@@ -993,23 +998,34 @@ function Find(p: {
   const wrap = useRef<HTMLDivElement>(null);
   const narrow = useNarrow();
   const shown = open && p.hits !== null;
+  // The quick searches leave the list at the right in place: onShown is for answers only.
+  const showQuick = open && !p.query.trim();
+  const popped = shown || showQuick;
   const { onShown } = p;
   useEffect(() => onShown(shown), [shown, onShown]);
   useEffect(() => {
-    if (!shown) return;
+    if (!popped) return;
     const away = (e: PointerEvent) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     };
     addEventListener('pointerdown', away, true);
     return () => removeEventListener('pointerdown', away, true);
-  }, [shown]);
+  }, [popped]);
   const pick = (id: string) => {
     setOpen(false);
     wrap.current?.querySelector<HTMLInputElement>('.search')?.blur(); // a phone puts its keyboard away
     p.onPick(id);
   };
   return (
-    <div className="find-wrap" ref={wrap}>
+    <div
+      className="find-wrap"
+      ref={wrap}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !popped) return;
+        e.stopPropagation(); // the answers close; the card behind them stays
+        setOpen(false);
+      }}
+    >
       <div className="px find">
         <div className="find-row">
           <input
@@ -1024,12 +1040,10 @@ function Find(p: {
               setOpen(true);
             }}
             onFocus={() => setOpen(true)}
+            onClick={() => setOpen(true)} // after Escape the box keeps focus: a click opens it again
             onKeyDown={(e) => {
-              if (!shown) return;
-              if (e.key === 'Escape') {
-                e.stopPropagation(); // the answers close; the card behind them stays
-                setOpen(false);
-              } else if (e.key === 'Enter' && p.hits?.[0]) pick(p.hits[0].r.id);
+              if (e.key === 'Enter' && shown && p.hits?.[0]) pick(p.hits[0].r.id);
+              else if (e.key === 'Tab' && showQuick) setOpen(false); // the keyboard goes on to the list, not through the chips
             }}
             aria-label="Find a restaurant"
             aria-expanded={shown}
@@ -1057,6 +1071,23 @@ function Find(p: {
           )}
         </div>
       </div>
+      {showQuick && (
+        <div className="px quick-queries" role="group" aria-label="Try a search">
+          {QUICK_QUERIES.map((q) => (
+            <button
+              key={q}
+              className="chip"
+              onClick={() => {
+                p.onQuery(q);
+                setOpen(true);
+                wrap.current?.querySelector<HTMLInputElement>('.search')?.focus();
+              }}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
       {shown && (
         <ul className="px pop hits" id="hits" aria-label="Search results">
           {p.hits!.length === 0 && !p.busy && <li className="empty">No restaurant matches that.</li>}
@@ -1578,7 +1609,7 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
                   {status === 'open' ? `Book${pick ? ` ${pick}` : ''}` : 'Booking page'} on {r.readable ? r.platform : 'their site'}
                 </span>
                 {/* Their page can't be told the date: say which one to pick, inside the button, so it costs no line. */}
-                {status === 'open' && NO_DATE_LINK.has(r.platform) && <small>pick {dayLabel(day)} there</small>}
+                {status === 'open' && NO_DATE_LINK.has(r.platform) && <small>pick {dayLabel(day)}{pick ? `, ${pick}` : ''} there</small>}
               </a>
             )}
             {r.phone && (
@@ -1670,7 +1701,7 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
                 {dayLabel(day, { long: true })}: {walkIn(r) ? 'walk in' : STATUS_WORD[status].toLowerCase()}
               </b>
               <span>{stateLine(r, status, day)}</span>
-              {r.readable && <span className="seen">Seen {ago(r.readAt)}: tables can go fast.</span>}
+              {r.readable && <span className="seen">Seen {ago(r.readAt)}: {r.goneMin ? `freed tables go in ${formatPace(r.goneMin)}.` : 'tables can go fast.'}</span>}
             </div>
           </div>
           {status === 'open' &&

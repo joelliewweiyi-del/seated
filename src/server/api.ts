@@ -4,6 +4,7 @@ import type { Platform } from './platforms/types.js';
 import type { DemoPlatform } from './platforms/demo.js';
 import type { Notifier } from './notify.js';
 import { pollInterval, type Radar } from './radar.js';
+import { medianMinutes as medianOf, tableLifetimes } from './stats.js';
 import { resolveFormitableUid, slugify } from './restaurants.js';
 import { addDays, localDate } from './time.js';
 import { coversPrime, isPrime, isPrimeDay, PRIME } from '../shared/prime.js';
@@ -390,23 +391,7 @@ export function createApi(d: ApiDeps): Hono {
       return r;
     };
     for (const w of store.listWatches('watching')) row(w.restaurantId);
-    // Pair each opening with the moment the same table was taken, to learn how long tables last.
-    const openSince = new Map<string, string>();
-    for (const e of events) {
-      const key = `${e.watchId}|${e.date}|${e.time}`;
-      if (e.kind === 'opened' || e.kind === 'reopened') {
-        row(e.restaurantId).openings++;
-        openSince.set(key, e.at);
-      } else if (e.kind === 'taken' && openSince.has(key)) {
-        row(e.restaurantId).lifetimes.push((Date.parse(e.at) - Date.parse(openSince.get(key)!)) / 60_000);
-        openSince.delete(key);
-      }
-    }
-    const median = (xs: number[]) => {
-      if (xs.length === 0) return null;
-      const s = [...xs].sort((a, b) => a - b);
-      return Math.round(s[Math.floor(s.length / 2)]!);
-    };
+    for (const [id, { openings, lifetimes }] of tableLifetimes(events)) Object.assign(row(id), { openings, lifetimes });
     // Only confirmed tables are wins: an uncertain or unpaid booking may not exist.
     const bookings = store.listBookings(500).filter((b) => b.createdAt >= since && b.status === 'booked');
     const pushed = store.db
@@ -417,7 +402,7 @@ export function createApi(d: ApiDeps): Hono {
       since,
       restaurants: [...rows.values()]
         .map(({ lifetimes, ...r }) => {
-          const medianMinutes = median(lifetimes);
+          const medianMinutes = medianOf(lifetimes);
           return {
             ...r,
             gone: lifetimes.length,

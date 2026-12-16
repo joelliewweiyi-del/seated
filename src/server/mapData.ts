@@ -5,6 +5,7 @@ import type { Store } from './db.js';
 import type { DayState, Platform } from './platforms/types.js';
 import { CENSUS_DAYS, CENSUS_PARTY, censusDates } from './census.js';
 import { addDays, localDate } from './time.js';
+import { SCARCITY_DAYS, scarcityMinutes } from './stats.js';
 
 /** One character per day: open, full, closed, none (no table; closed or full, the system does not say), later, unknown. */
 export type DayCode = 'o' | 'f' | 'c' | 'n' | 'l' | '?';
@@ -87,6 +88,8 @@ export interface MapRestaurant {
   photo: string | null;
   /** The number guests call, +31 and nine digits, as the restaurant's own site gives it; null when we have none. */
   phone: string | null;
+  /** Median minutes the radar saw freed tables for 2 last here (stats.ts), only when they go fast; absent in older data. */
+  goneMin?: number | null;
 }
 
 export interface MapData {
@@ -235,6 +238,7 @@ export function buildMapData({ store, platforms, places, optOut, guides = [], ci
     }
   }
   const reads = store.censusReads();
+  const scarcity = scarcityMinutes(store.eventsSince(new Date(now.getTime() - SCARCITY_DAYS * 86_400_000).toISOString()), CENSUS_PARTY);
 
   const restaurants: MapRestaurant[] = [];
   for (const r of store.listRestaurants()) {
@@ -285,6 +289,7 @@ export function buildMapData({ store, platforms, places, optOut, guides = [], ci
       ig: place.ig ?? null,
       photo: place.photo ?? null,
       phone: place.phone ?? null,
+      goneMin: scarcity.get(r.id) ?? null,
     });
   }
   // Only guides with enough picks on the map are listed; a restaurant names only listed guides.

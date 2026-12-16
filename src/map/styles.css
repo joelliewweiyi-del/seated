@@ -2281,6 +2281,10 @@ a {
 .card.mini .book small {
   font: 500 11px/1 var(--text);
   opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 .mini-actions {
   display: flex;
@@ -2370,6 +2374,24 @@ a {
   list-style: none;
   max-height: min(520px, calc(100vh - var(--top-h, 130px) - 240px)); /* ends above the zoom buttons */
   overflow-y: auto;
+}
+/* One tap fills the search (#4b): under an empty box, over the map like the answers, so the top bar keeps its height. */
+.quick-queries {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--glass-strong);
+}
+.quick-queries .chip {
+  margin: 0;
+  min-height: 34px;
+  padding: 6px 12px;
 }
 /* The wait for the AI answer (Joel, 27 Nov 2026: "Show an interesting loading UI component, no?"): the host walks along
    a dotted floor to a candle-lit table, in whole pixel steps, and starts again until the answer lands. */

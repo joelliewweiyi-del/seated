@@ -224,6 +224,44 @@ test('Call sits next to Book with the number from the restaurant own site; witho
   await phone.close();
 });
 
+// #5: Tebi, Guestplan and Frank open on their own date, so the small card says the day and the time to pick there. The
+// worst case for width: a Tebi place with a number (Call takes part of the row) and the last time of the evening picked.
+test('on a phone a booking page that cannot be told the date gets its day and time in Book, on one line, and the card stays small', async ({ browser }) => {
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await phone.addInitScript(() => {
+    localStorage.setItem('seated.map.you', JSON.stringify({ answers: {}, key: null, welcomed: true }));
+    localStorage.setItem('seated.map.hello', JSON.stringify({ seen: true }));
+    localStorage.setItem('seated.map.where', JSON.stringify({ asked: true }));
+  });
+  let day = '';
+  await phone.route('**/map/data.json', async (route) => {
+    const data = await (await route.fetch()).json();
+    day = new Date(Date.parse(`${data.start}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10); // tomorrow: no time has gone by
+    const r = data.restaurants.find((x: { id: string }) => x.id === 'scheepskameel');
+    Object.assign(r, { platform: 'Tebi', readable: true, phone: '+31203379680' });
+    r.d = `${r.d[0]}o${r.d.slice(2)}`;
+    r.t[day] = ['17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30'];
+    r.book[day] = 'https://live.tebi.co/ecom/reservations/abc';
+    route.fulfill({ json: data });
+  });
+  await phone.goto('/map/');
+  await expect(phone.locator('.daypill')).toBeVisible();
+  await phone.goto(`/map/?r=scheepskameel&date=${day}`);
+  const mini = phone.locator('.card.mini');
+  await mini.locator('.time', { hasText: '21:30' }).click();
+  const hint = mini.locator('.book small');
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const label = `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`;
+  await expect(hint).toHaveText(`pick ${label}, 21:30 there`);
+  await expect(mini.getByRole('link', { name: /^Call Scheepskameel/ })).toBeVisible();
+  expect(await hint.evaluate((e) => e.getClientRects().length)).toBe(1); // one line, never two
+  expect((await hint.boundingBox())!.height).toBeLessThan(16);
+  expect((await phone.locator('.side').boundingBox())!.height).toBeLessThanOrEqual(844 * 0.25);
+  await settled(phone);
+  await phone.screenshot({ path: 'test-results/screens/map-33c-phone-card-tebi-hint.png' });
+  await phone.close();
+});
+
 test('picking a free time makes it the one to book: the Book button and its link follow it', async ({ page }) => {
   // One restaurant with two free times today and a Formitable link, which carries the time in minutes.
   await page.route('**/map/data.json', async (route) => {
@@ -734,6 +772,90 @@ for (const [name, size] of [['a wide screen', { width: 1440, height: 900 }], ['a
     await page.close();
   });
 }
+
+// #4b: an empty search box offers a few searches people make, one tap each. Over the map like the answers: the top bar
+// keeps its height, and a wide screen keeps its list (the chips repeat nothing in it).
+test('an empty search box offers one-tap searches; Escape or a click away closes them, and a tap searches', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/map/');
+  const search = page.getByLabel('Find a restaurant');
+  const quick = page.getByRole('group', { name: 'Try a search' });
+  const side = page.locator('.side');
+  await expect(side).toBeVisible();
+  const topBefore = (await page.locator('.top').boundingBox())!.height;
+  await expect(quick).toHaveCount(0);
+  await search.focus();
+  await expect(quick).toBeVisible();
+  await expect(quick.getByRole('button')).toHaveText(['Under €50', 'Date night', 'Natural wine', 'Walk-in']);
+  await expect(page.locator('.hits')).toHaveCount(0);
+  await expect(page.locator('.find p')).toHaveCount(0);
+  expect((await page.locator('.top').boundingBox())!.height).toBe(topBefore);
+  await expect(side).toBeVisible();
+  const [box, pop] = [(await page.locator('.find').boundingBox())!, (await quick.boundingBox())!];
+  expect(pop.y - (box.y + box.height)).toBeGreaterThanOrEqual(0);
+  expect(pop.y - (box.y + box.height)).toBeLessThan(12);
+  await shot(page, '34-quick-searches');
+  // Escape closes them, nothing else: a card behind stays.
+  await search.press('Escape');
+  await expect(quick).toHaveCount(0);
+  await page.goto('/map/?r=bacalar');
+  const bacalar = page.locator('.card').getByRole('heading', { name: 'Bacalar' });
+  await expect(bacalar).toBeVisible();
+  await search.click();
+  await expect(quick).toBeVisible();
+  await search.press('Escape');
+  await expect(quick).toHaveCount(0);
+  await expect(bacalar).toBeVisible();
+  // A click on the box opens them again; a click away closes them.
+  await search.click();
+  await expect(quick).toBeVisible();
+  await page.mouse.click(700, 600);
+  await expect(quick).toHaveCount(0);
+  // A tap searches: the words go in the box and the answers take the chips' place.
+  await search.click();
+  await quick.getByRole('button', { name: 'Date night' }).click();
+  await expect(search).toHaveValue('Date night');
+  await expect(quick).toHaveCount(0);
+  await expect(page.locator('.hits')).toBeVisible();
+});
+
+test('on a phone the one-tap searches fit the screen under the box and leave the chrome as it was', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.addInitScript(() => localStorage.setItem('seated.map.you', JSON.stringify({ answers: {}, key: null, welcomed: true })));
+  await page.goto('/map/');
+  const topBefore = (await page.locator('.top').boundingBox())!.height;
+  await page.getByLabel('Find a restaurant').focus();
+  const quick = page.getByRole('group', { name: 'Try a search' });
+  await expect(quick).toBeVisible();
+  const pop = (await quick.boundingBox())!;
+  expect(pop.x).toBeGreaterThanOrEqual(0);
+  expect(pop.x + pop.width).toBeLessThanOrEqual(390);
+  expect(pop.height).toBeLessThan(120); // two rows of chips at most
+  expect((await page.locator('.top').boundingBox())!.height).toBe(topBefore);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await settled(page);
+  await page.screenshot({ path: 'test-results/screens/map-34b-phone-quick-searches.png' });
+  await page.close();
+});
+
+// #6: the radar's own stats say how fast freed tables go at a place; without enough of them the card keeps its line.
+test('the card says how fast freed tables go when the radar saw it, and keeps the general line without', async ({ page }) => {
+  await page.route('**/map/data.json', async (route) => {
+    const data = await (await route.fetch()).json();
+    const r = (id: string) => data.restaurants.find((x: { id: string }) => x.id === id);
+    for (const id of ['bacalar', 'scheepskameel', 'zoldering']) r(id).readable = true;
+    r('bacalar').goneMin = 12;
+    r('scheepskameel').goneMin = 150;
+    delete r('zoldering').goneMin; // data from before the field
+    route.fulfill({ json: data });
+  });
+  await page.goto('/map/?r=bacalar');
+  await expect(page.locator('.card .seen')).toContainText('freed tables go in ~12 min.');
+  await page.goto('/map/?r=scheepskameel');
+  await expect(page.locator('.card .seen')).toContainText('freed tables go in ~3 h.');
+  await page.goto('/map/?r=zoldering');
+  await expect(page.locator('.card .seen')).toContainText('tables can go fast.');
+});
 
 // Joel, 27 Nov 2026: "Show an interesting loading UI component, no?" While the AI answer is on its way the host walks
 // to a table under the box; "No restaurant matches" waits for the answer, so it is never said too early.

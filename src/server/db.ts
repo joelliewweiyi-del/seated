@@ -592,20 +592,12 @@ export class Store {
   }
 
   listEvents(limit: number): RadarEvent[] {
-    return this.db
-      .prepare('SELECT * FROM events ORDER BY id DESC LIMIT ?')
-      .all(limit)
-      .map((r) => ({
-        id: r.id as number,
-        at: r.at as string,
-        kind: r.kind as EventKind,
-        restaurantId: r.restaurant_id as string,
-        watchId: (r.watch_id as number | null) ?? null,
-        partySize: (r.party_size as number | null) ?? null,
-        date: (r.date as string | null) ?? null,
-        time: (r.time as string | null) ?? null,
-        detail: (r.detail as string | null) ?? null,
-      }));
+    return this.db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT ?').all(limit).map(toEvent);
+  }
+
+  /** Every event at or after `since` (an ISO instant), oldest first, with no limit. */
+  eventsSince(since: string): RadarEvent[] {
+    return this.db.prepare('SELECT * FROM events WHERE at >= ? ORDER BY id').all(since).map(toEvent);
   }
 
   addCheck(c: Omit<CheckRow, 'id'>): void {
@@ -753,4 +745,18 @@ export class Store {
     }
     return this.getSettings();
   }
+}
+
+function toEvent(r: Record<string, unknown>): RadarEvent {
+  return {
+    id: r.id as number,
+    at: r.at as string,
+    kind: r.kind as EventKind,
+    restaurantId: r.restaurant_id as string,
+    watchId: (r.watch_id as number | null) ?? null,
+    partySize: (r.party_size as number | null) ?? null,
+    date: (r.date as string | null) ?? null,
+    time: (r.time as string | null) ?? null,
+    detail: (r.detail as string | null) ?? null,
+  };
 }

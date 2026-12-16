@@ -271,11 +271,40 @@ describe('census and map data', () => {
     expect(data.restaurants.map((r) => r.id).sort()).toEqual(['bistro-a', 'phone-e', 'wine-b']);
     expect(Object.keys(data.restaurants[0]!).sort()).toEqual(
       // ig, photo and phone: the restaurant's own public Instagram, share image (24 Nov 2026) and number (27 Nov 2026), not personal data.
-      ['area', 'book', 'd', 'g', 'hot', 'id', 'ig', 'kind', 'lat', 'link', 'lng', 'michelin', 'name', 'phone', 'photo', 'platform', 'readAt', 'readable', 'roof', 'site', 't', 'why', 'win'].sort(),
+      // goneMin: one median of minutes over many tables, never a watch, a time or a booking.
+      ['area', 'book', 'd', 'g', 'goneMin', 'hot', 'id', 'ig', 'kind', 'lat', 'link', 'lng', 'michelin', 'name', 'phone', 'photo', 'platform', 'readAt', 'readable', 'roof', 'site', 't', 'why', 'win'].sort(),
     );
     const phone = data.restaurants.find((r) => r.id === 'phone-e')!;
     expect(phone).toMatchObject({ readable: false, link: 'https://phone-e.example' });
     expect(phone.d).toBe('?'.repeat(CENSUS_DAYS));
+  });
+
+  it('says how fast freed tables go only with 5+ party-of-2 tables seen going within 3 hours, in the last 30 days', () => {
+    const s = setup({});
+    const watch = (restaurantId: string, partySize: number) =>
+      s.store.createWatch({ restaurantId, partySize, dateFrom: null, dateTo: null, weekdays: null, timeFrom: '18:00', timeTo: '22:00', autoBook: false }, NOW.toISOString()).id;
+    const at = (minAgo: number) => new Date(NOW.getTime() - minAgo * 60_000).toISOString();
+    /** `n` tables opened `ago` minutes back, each taken `lasted` minutes later. */
+    const tables = (restaurantId: string, watchId: number, partySize: number, n: number, lasted: number, ago = 600) => {
+      for (let i = 0; i < n; i++) {
+        const e = { restaurantId, watchId, partySize, date: addDays(TODAY, 1), time: `19:${String(i).padStart(2, '0')}`, detail: null };
+        s.store.addEvent({ ...e, kind: 'opened', at: at(ago) });
+        s.store.addEvent({ ...e, kind: 'taken', at: at(ago - lasted) });
+      }
+    };
+    tables('bistro-a', watch('bistro-a', 2), 2, 5, 12); // five gone in 12 min: shown
+    tables('wine-b', watch('wine-b', 2), 2, 4, 12); // four: too few to say
+    tables('quiet-c', watch('quiet-c', 4), 4, 9, 12); // for four people: not the map's party
+    tables('wine-b', watch('wine-b', 4), 4, 9, 12);
+    const old = watch('phone-e', 2);
+    tables('phone-e', old, 2, 5, 12, 31 * 24 * 60); // older than 30 days
+    tables('phone-e', old, 2, 4, 12);
+    const goneMin = Object.fromEntries(
+      buildMapData({ store: s.store, platforms: s.platforms, places: s.places, optOut: new Set(), now: NOW }).restaurants.map((r) => [r.id, r.goneMin]),
+    );
+    expect(goneMin).toEqual({ 'bistro-a': 12, 'wine-b': null, 'quiet-c': null, 'phone-e': null });
+    tables('wine-b', watch('wine-b', 2), 2, 5, 200); // slow tables: no rush to tell
+    expect(buildMapData({ store: s.store, platforms: s.platforms, places: s.places, optOut: new Set(), now: NOW }).restaurants.find((r) => r.id === 'wine-b')!.goneMin).toBeNull();
   });
 
   it('lists a guide as a lens only with at least 3 picks on the map, and names only listed guides on a restaurant', () => {
