@@ -971,7 +971,7 @@ function TopBar({ data, day, onPick, onAbout, you, onYou, children }: { data: Ma
  * A pick opens the card and closes them; so does a click elsewhere or Escape. The words stay, and the box opens them again.
  */
 /** One tap fills the search with a question people ask (#4b): shown under an empty box while it has focus. */
-const QUICK_QUERIES = ['Under €50', 'Date night', 'Natural wine', 'Walk-in'] as const;
+const QUICK_QUERIES = ['Date night', 'Natural wine', 'Tasting menu', 'Walk-in'] as const;
 
 function Find(p: {
   query: string;

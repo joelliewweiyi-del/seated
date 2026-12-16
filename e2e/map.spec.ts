@@ -786,7 +786,7 @@ test('an empty search box offers one-tap searches; Escape or a click away closes
   await expect(quick).toHaveCount(0);
   await search.focus();
   await expect(quick).toBeVisible();
-  await expect(quick.getByRole('button')).toHaveText(['Under €50', 'Date night', 'Natural wine', 'Walk-in']);
+  await expect(quick.getByRole('button')).toHaveText(['Date night', 'Natural wine', 'Tasting menu', 'Walk-in']);
   await expect(page.locator('.hits')).toHaveCount(0);
   await expect(page.locator('.find p')).toHaveCount(0);
   expect((await page.locator('.top').boundingBox())!.height).toBe(topBefore);
