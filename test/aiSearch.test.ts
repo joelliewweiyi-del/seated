@@ -41,8 +41,12 @@ describe('the AI search', () => {
       if (known) expect(x.sources.length, id).toBeGreaterThan(0);
       for (const u of x.sources) expect(u, id).toMatch(/^https?:\/\//);
       for (const d of x.brunch ?? []) expect(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'], id).toContain(d);
-      if (x.price) expect(x.price.low, id).toBeLessThanOrEqual(x.price.high);
-      if (x.level !== null) expect([1, 2, 3, 4], id).toContain(x.level);
+      // The level comes only from the price: its midpoint picks the band the search tells Jev.
+      if (x.price) {
+        expect(x.price.low, id).toBeLessThanOrEqual(x.price.high);
+        const mid = (x.price.low + x.price.high) / 2;
+        expect(x.level, id).toBe(mid < 30 ? 1 : mid <= 60 ? 2 : mid <= 100 ? 3 : 4);
+      } else expect(x.level, id).toBeNull();
     }
   });
 

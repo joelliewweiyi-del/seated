@@ -1,12 +1,15 @@
 {
- "how": "Researched 25 Nov 2026 for the AI search (Joel: \"add brunch hours and a price level\"): from each restaurant's own site, then press and listings (never Google Maps, Instagram, TheFork, Tripadvisor or guide.michelin.com). brunch: weekdays with brunch or breakfast, [] none, null unknown. price: dinner per person without drinks, euros. level: 1 under 30, 2 30-60, 3 60-100, 4 over 100. Every known fact has its sources. Exploration: a first build, not checked against a second source; null means not found, never no.",
- "checked": "2026-11-25",
+ "how": "Researched 25 Nov 2026 for the AI search (Joel: \"add brunch hours and a price level\"): from each restaurant's own site, then press and listings (never Google Maps, Instagram, TheFork, Tripadvisor or guide.michelin.com). brunch: weekdays with brunch or breakfast, [] none, null unknown. price: dinner per person without drinks, euros. price (16 Dec 2026): a set menu price per person if the own menu states one (lowest to highest dinner menu), else cheapest to dearest starter + main + dessert from the own dinner menu (leaving out items per piece, per gram, to share, at market price, kids' and alcoholic desserts), else null; never a guess; halves rounded up. level from the price midpoint: 1 under 30, 2 30-60, 3 over 60 to 100, 4 over 100. Every known fact has its sources. Exploration: on 16 Dec 2026 10 of the new prices were read a second time by an independent reader; the rest is one read. null means not found, never no.",
+ "checked": "2026-12-16",
  "restaurants": {
   "alba": {
    "brunch": [],
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 48,
+    "high": 69
+   },
+   "level": 2,
    "vibe": [
     "wine bar",
     "terrace",
@@ -17,9 +20,10 @@
     "https://www.alba-amsterdam.nl",
     "https://www.yourlittleblackbook.me/en/alba-amsterdam/",
     "https://joinpearl.co/restaurants/amsterdam-netherlands/alba",
-    "https://wanderlog.com/place/details/1191431/alba-restaurant--wijnbar"
+    "https://wanderlog.com/place/details/1191431/alba-restaurant--wijnbar",
+    "https://cef7e571-c935-4d59-9f20-a88bb72200f2.filesusr.com/ugd/fbe0cc_373913afb3e1464c94fe694205f41c36.pdf"
    ],
-   "note": "Own site (Nov 2026): Tu-Th 18-23, Fr-Sa 18-24, dinner only; a 2020 YLBB line about weekend brunch is out of date."
+   "note": "Own site (Nov 2026): Tu-Th 18-23, Fr-Sa 18-24, dinner only; a 2020 YLBB line about weekend brunch is out of date. Price (16 Dec 2026, set menus): 3 courses 48, 4 courses 60, chef's menu 69."
   },
   "bacalar": {
    "brunch": null,
@@ -36,7 +40,7 @@
     "https://mapthemeal.com/amsterdam/centrum/bacalar",
     "https://wanderlog.com/place/details/1441945"
    ],
-   "note": "Home page only: no hours, no menu prices. /menu returned 404."
+   "note": "Home page only: no hours, no menu prices. /menu returned 404. Dec 2026: own site shows only name and address; no menu or prices. Price stays unknown."
   },
   "badcuyp": {
    "brunch": [],
@@ -52,9 +56,10 @@
    "sources": [
     "https://badcuypamsterdam.nl",
     "https://www.bartsboekje.com/en/restaurant-badcuyp/",
-    "https://joinpearl.co/restaurants/amsterdam-netherlands/badcuyp"
+    "https://joinpearl.co/restaurants/amsterdam-netherlands/badcuyp",
+    "http://badcuypamsterdam.nl/wp-content/uploads/MENUKAART-20nov2026-2.pdf"
    ],
-   "note": "Homepage hours Mo-Sa 17:30-00:00 only. No prices on site."
+   "note": "Homepage hours Mo-Sa 17:30-00:00 only. No prices on site. Dec 2026: menu PDF (20 Nov) sells mains by weight for the table (300 g to 1 kg, 40-84); no per-person basis, so price stays unknown. Desserts 9-16."
   },
   "bak": {
    "brunch": null,
@@ -93,7 +98,7 @@
     "https://iamsterdam.com/en/see-and-do/eating-and-drinking/bars-serving-food/bar-centraal",
     "https://mesprestiges.com/en/amsterdam/places/bar-centraal"
    ],
-   "note": "Site has hours only (Mo 17-24, Fr 13-01), menu as PDF links, no tags."
+   "note": "Site has hours only (Mo 17-24, Fr 13-01), menu as PDF links, no tags. Dec 2026: the site's FOOD menu link is a placeholder PDF; no prices."
   },
   "barracuda": {
    "brunch": null,
@@ -110,9 +115,10 @@
     "https://www.barracuda.amsterdam",
     "https://www.barracuda.amsterdam/menu",
     "https://joinpearl.co/restaurants/amsterdam/barracuda",
-    "https://roadbook.com/amsterdam/city-guide/best-restaurants-bars-amsterdam-noord"
+    "https://roadbook.com/amsterdam/city-guide/best-restaurants-bars-amsterdam-noord",
+    "https://www.barracuda.amsterdam/_files/ugd/f2b6ee_61552db0d1de486ca75876997fa53872.pdf"
    ],
-   "note": "Prices in a sample-menu PDF, not read. Hours on a separate contact page, not read."
+   "note": "Prices in a sample-menu PDF, not read. Hours on a separate contact page, not read. Dec 2026: sample menu PDF: every dish is to share, no courses; price stays unknown."
   },
   "bisous": {
    "brunch": [],
@@ -127,15 +133,19 @@
    ],
    "sources": [
     "https://bisous-official.com",
-    "https://www.amsterdamnow.com/en/restaurants/bisous-amsterdam-de-pijp"
+    "https://www.amsterdamnow.com/en/restaurants/bisous-amsterdam-de-pijp",
+    "https://bisous-official.com/wp-content/uploads/2026/12/Dinerkaart-BISOUS-december-2026-zonder-prijzen.pdf"
    ],
-   "note": "Hours Wed-Sat 17:30-01:00 only. Menu is a PDF, not read. Vibe: 'intimate French-Zeeland restaurant and bar', 'Parisian Chic'."
+   "note": "Hours Wed-Sat 17:30-01:00 only. Menu is a PDF, not read. Vibe: 'intimate French-Zeeland restaurant and bar', 'Parisian Chic'. Dec 2026: the December dinner card is published without prices."
   },
   "bistro-de-la-mer": {
    "brunch": [],
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 74,
+    "high": 159
+   },
+   "level": 4,
    "vibe": [
     "seafood",
     "a la carte",
@@ -144,9 +154,10 @@
    ],
    "sources": [
     "https://www.bistrodelamer.com/",
-    "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/bistro-de-la-mer"
+    "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/bistro-de-la-mer",
+    "https://www.bistrodelamer.com/bistrodelamer"
    ],
-   "note": "Full hours stated (lunch 12:00-14:30 and dinner 17:30-22:00 Mo-Su), no breakfast or brunch. No prices or vibe text."
+   "note": "Full hours stated (lunch 12:00-14:30 and dinner 17:30-22:00 Mo-Su), no breakfast or brunch. No prices or vibe text. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): voorgerechten 23-48, hoofdgerechten 36-88, desserts 15-23."
   },
   "bolenius": {
    "brunch": null,
@@ -183,7 +194,7 @@
     "https://bestdishesat.com/amsterdam/best/smash-burger",
     "https://www.bartsboekje.com/?p=579358"
    ],
-   "note": "Home page only: no hours, no menu."
+   "note": "Home page only: no hours, no menu. Dec 2026: own site has no menu."
   },
   "bon-burger-noord": {
    "brunch": null,
@@ -200,13 +211,16 @@
     "https://www.bartsboekje.com/?p=579358",
     "https://www.amsterdamnow.com/en/restaurants/bon-burger-bar-restaurant-smashburger-nature-wine"
    ],
-   "note": "Page read but restaurant name on the page was not checked; hours Wed-Sun 17:00-23:00, kitchen closes 22:00. Verify the page is the Noord branch."
+   "note": "Page read but restaurant name on the page was not checked; hours Wed-Sun 17:00-23:00, kitchen closes 22:00. Verify the page is the Noord branch. Dec 2026: the menu page shows only hours and address."
   },
   "boon-de-koot": {
    "brunch": [],
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 45,
+    "high": 54
+   },
+   "level": 2,
    "vibe": [
     "neighbourhood spot",
     "cosy",
@@ -215,9 +229,10 @@
    ],
    "sources": [
     "https://www.boonendekoot.nl/boonendekoot",
-    "https://www.amsterdamnow.com/en/restaurants/boon-de-koot-een-nieuwe-aanwinst-in-amsterdam-west"
+    "https://www.amsterdamnow.com/en/restaurants/boon-de-koot-een-nieuwe-aanwinst-in-amsterdam-west",
+    "https://2ce401a4-20fb-4ff4-8932-8ab90325d591.filesusr.com/ugd/c997aa_b64b4b5fab804410ae8c364c18d3b56c.pdf"
    ],
-   "note": "Dinner hours only (Mo-Th 17:30-24:00, Fr-Sa 16:00-24:00, Su closed). Menu is a PDF, not read."
+   "note": "Dinner hours only (Mo-Th 17:30-24:00, Fr-Sa 16:00-24:00, Su closed). Menu is a PDF, not read. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): starters 14-16, mains 23-29, desserts 8-9 (cheese per piece left out)."
   },
   "bottleshop": {
    "brunch": null,
@@ -233,9 +248,10 @@
    "sources": [
     "https://www.bottleshopams.nl",
     "https://starwinelist.com/wine-place/bottleshop-amsterdam",
-    "https://www.amsterdamnow.com/en/?p=85670"
+    "https://www.amsterdamnow.com/en/?p=85670",
+    "https://irp.cdn-website.com/af7a0272/files/uploaded/Menu_03_dec.pdf"
    ],
-   "note": "Site gives tags only, no menu prices."
+   "note": "Site gives tags only, no menu prices. Dec 2026: food menu (3 Dec) is dishes to share, no courses (12-23, desserts 11); a 59 pp menu is for groups of 8-12 only."
   },
   "bougainville": {
    "brunch": [],
@@ -251,15 +267,19 @@
    "sources": [
     "https://restaurantbougainville.com/",
     "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/bougainville",
-    "https://restaurantbougainville.com/menu"
+    "https://restaurantbougainville.com/menu",
+    "https://www.restaurantbougainville.com/menu"
    ],
-   "note": "Footer lists only Mo-Su 18:30-22:00. No prices on page."
+   "note": "Footer lists only Mo-Su 18:30-22:00. No prices on page. Dec 2026: menu page names two tasting menus without prices; press figures found were dated or disagreed, so price stays unknown."
   },
   "cafe-binnenvisser": {
    "brunch": null,
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 49,
+    "high": 56
+   },
+   "level": 2,
    "vibe": [
     "weekly changing menu",
     "vegetable-led",
@@ -267,9 +287,10 @@
     "bar menu with oysters and charcuterie"
    ],
    "sources": [
-    "https://www.bartsboekje.com/en/cafe-binnenvisser-amsterdam-2/"
+    "https://www.bartsboekje.com/en/cafe-binnenvisser-amsterdam-2/",
+    "https://binnenvisser.nl/menu"
    ],
-   "note": "Site returned only the name 'binnenvisser' (no hours, no menu), also on /menu. Nothing read."
+   "note": "Site returned only the name 'binnenvisser' (no hours, no menu), also on /menu. Nothing read. Price (16 Dec 2026, set menus): menu binnenvisser 5 courses 49/56."
   },
   "cafe-caron": {
    "brunch": [],
@@ -311,8 +332,11 @@
   "cafe-modern": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 69,
+    "high": 80
+   },
+   "level": 3,
    "vibe": [
     "terrace",
     "bar",
@@ -321,15 +345,19 @@
    ],
    "sources": [
     "https://modernamsterdam.nl",
-    "https://mesprestiges.com/en/amsterdam/places/cafe-modern"
+    "https://mesprestiges.com/en/amsterdam/places/cafe-modern",
+    "https://modernamsterdam.nl/restaurant/"
    ],
-   "note": "Lunch only as summer terrace lunch, no days. Area on search: Meidoornweg, Noord (page not checked)."
+   "note": "Lunch only as summer terrace lunch, no days. Area on search: Meidoornweg, Noord (page not checked). Price (16 Dec 2026, set menus): surprise menu 5/6/7 courses 68.50/75/80 (dinner)."
   },
   "cafe-parlotte": {
    "brunch": [],
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 53,
+    "high": 53
+   },
+   "level": 2,
    "vibe": [
     "cozy",
     "wine",
@@ -338,15 +366,19 @@
    ],
    "sources": [
     "https://www.parlotte.nl",
-    "https://mesprestiges.com/en/amsterdam/places/cafe-parlotte"
+    "https://mesprestiges.com/en/amsterdam/places/cafe-parlotte",
+    "https://www.parlotte.nl/menu"
    ],
-   "note": "Weekend opening from 13:00, weekdays drinks from 16:00 and dinner from 17:00. No prices. Brunch [] is inferred from opening hours, not stated. Vibe: 'gezelligheid', 'Mooie wijn, lekker eten'."
+   "note": "Weekend opening from 13:00, weekdays drinks from 16:00 and dinner from 17:00. No prices. Brunch [] is inferred from opening hours, not stated. Vibe: 'gezelligheid', 'Mooie wijn, lekker eten'. Price (16 Dec 2026, set menus): 3 courses incl. dessert 52.50."
   },
   "cafe-restaurant-amsterdam": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 26,
+    "high": 72
+   },
+   "level": 2,
    "vibe": [
     "family-friendly",
     "Dutch classics",
@@ -356,9 +388,10 @@
    "sources": [
     "https://cradam.nl/",
     "https://iamsterdam.com/en/see-and-do/eating-and-drinking/restaurant-listing/caf-restaurant-amsterdam",
-    "http://www.caferestaurantamsterdam.nl"
+    "http://www.caferestaurantamsterdam.nl",
+    "https://cradam.nl/wp-content/uploads/ned-gewoon-13-nov-26.pdf"
    ],
-   "note": "Site redirects to cradam.nl (Cradam). Hours and lunch PDF listed; menu PDFs not readable. Daily 10:00-24:00 per Cradam page; no breakfast or brunch stated."
+   "note": "Site redirects to cradam.nl (Cradam). Hours and lunch PDF listed; menu PDFs not readable. Daily 10:00-24:00 per Cradam page; no breakfast or brunch stated. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): starters 4.80-28.50, mains 15.50-31, desserts 5.50-12.50 (caviar sold as 30 g, per-piece sweets, kids' and alcoholic desserts left out; with the caviar starter at 60.50 the high would be 104, level 3)."
   },
   "cafe-wu": {
    "brunch": [],
@@ -381,8 +414,11 @@
   "calisto": {
    "brunch": null,
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 46,
+    "high": 46
+   },
+   "level": 2,
    "vibe": [
     "Italian",
     "rotating menu",
@@ -390,9 +426,10 @@
    ],
    "sources": [
     "https://www.yourlittleblackbook.me/calisto-amsterdam/",
-    "https://calistoamsterdam.nl"
+    "https://calistoamsterdam.nl",
+    "https://calistoamsterdam.nl/restaurant/menu"
    ],
-   "note": "Homepage returned only the title 'calisto: restaurant & hotel'; /restaurant gave the same. Nothing read."
+   "note": "Homepage returned only the title 'calisto: restaurant & hotel'; /restaurant gave the same. Nothing read. Price (16 Dec 2026, set menus): Calisto dinner menu, 3 courses incl. fresh pasta, 45.50."
   },
   "carmen": {
    "brunch": [
@@ -418,7 +455,7 @@
     "https://joinpearl.co/restaurants/amsterdam/carmen-amsterdam",
     "https://www.yourlittleblackbook.me/de/carmen-kitchen-amsterdam/"
    ],
-   "note": "Page: café serves breakfast and lunch; kitchen hours Mo-Th 9:30-14:30, Fr-Su 9:30-15:00. Breakfast day split not stated per weekday, so all days assumed from the kitchen hours. Verify."
+   "note": "Page: café serves breakfast and lunch; kitchen hours Mo-Th 9:30-14:30, Fr-Su 9:30-15:00. Breakfast day split not stated per weekday, so all days assumed from the kitchen hours. Verify. Dec 2026: breakfast and lunch only, no dinner, so no dinner price."
   },
   "choux": {
    "brunch": [],
@@ -466,21 +503,29 @@
    "brunch": [],
    "lunch": false,
    "price": {
-    "low": 24,
-    "high": 54
+    "low": 54,
+    "high": 74
    },
-   "level": null,
-   "vibe": [],
-   "sources": [
-    "https://www.copain.amsterdam"
+   "level": 3,
+   "vibe": [
+    "seasonal chef's menu",
+    "Dutch produce",
+    "Gault&Millau 12.5"
    ],
-   "note": "Hours Wo-Za 18:00-22:00 only, Zo-Di no hours. Mains EUR 24 a la carte, chef's menu 4 courses EUR 54. Level null: range spans levels 1-2."
+   "sources": [
+    "https://www.copain.amsterdam",
+    "https://www.copain.amsterdam/menukaart"
+   ],
+   "note": "Hours Wo-Za 18:00-22:00 only, Zo-Di no hours. Mains EUR 24 a la carte, chef's menu 4 courses EUR 54. Level null: range spans levels 1-2. Price (16 Dec 2026, set menus): chef's menu 4/5/6 courses 54/64/74; a la carte starters 16, mains 24, desserts 8. Vibe from the own site: 'menu van de chef', 'wat er op dat moment in Nederland verkrijgbaar is', 'Gault&Millau 12,5 punten'."
   },
   "cornerstore": {
    "brunch": [],
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 46,
+    "high": 56
+   },
+   "level": 2,
    "vibe": [
     "walk-in drinks",
     "reservations for dinner",
@@ -493,13 +538,16 @@
     "https://mapthemeal.com/amsterdam/noord/cornerstore",
     "https://www.bartsboekje.com/en/cornerstore-amsterdam-noord/"
    ],
-   "note": "Dinner Wed-Sat; lunch only on the first Sunday of the month. No breakfast or brunch. Menu prices not shown. Price: roughly €8 to €15 per person (aggregator estimate, generic, not from the menu)"
+   "note": "Dinner Wed-Sat; lunch only on the first Sunday of the month. No breakfast or brunch. Menu prices not shown. Price: roughly €8 to €15 per person (aggregator estimate, generic, not from the menu) Price (16 Dec 2026, set menus): tasting menu vegetarian 46 pp, with meat and fish 56 pp."
   },
   "cue": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 84,
+    "high": 160
+   },
+   "level": 4,
    "vibe": [
     "listening bar",
     "tasting menu",
@@ -508,15 +556,19 @@
    ],
    "sources": [
     "https://www.cue-amsterdam.com",
-    "https://joinpearl.co/restaurants/amsterdam-netherlands/cue"
+    "https://joinpearl.co/restaurants/amsterdam-netherlands/cue",
+    "https://cdn.prod.website-files.com/6841a4beb5cabb956f197ea1/6ac7905caac80e4b16fbcd22_All%20menus%20October_2026%20Web.pdf"
    ],
-   "note": "Lunch only on Sunday ('Sunday lunch, bookings from 13:00'). Menus named without prices."
+   "note": "Lunch only on Sunday ('Sunday lunch, bookings from 13:00'). Menus named without prices. Price (16 Dec 2026, set menus): Volume 1 84, Volume 2 Level 1 130 / Level 2 160, vegetarian Volume 2 115."
   },
   "dame-aan-de-kade": {
    "brunch": [],
    "lunch": false,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 45,
+    "high": 63
+   },
+   "level": 2,
    "vibe": [
     "walk-in",
     "wine bar",
@@ -526,9 +578,10 @@
    "sources": [
     "https://www.dameaandekade.nl",
     "https://www.dameaandekade.nl/menu",
-    "https://www.amsterdamnow.com"
+    "https://www.amsterdamnow.com",
+    "https://cdn.prod.website-files.com/694f99f7989c97155d0afbd2/6ae1c56c150051df3d8229e0_DADK-Eetkaart-herfst-2026.pdf"
    ],
-   "note": "Opening hours start 15:00 (Fri-Sun) or 17:00. Food menu is a linked PDF/image, not read."
+   "note": "Opening hours start 15:00 (Fri-Sun) or 17:00. Food menu is a linked PDF/image, not read. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): starters 16-19, mains 22-30 (fish of the day at market price left out), desserts 7-14."
   },
   "de-kas": {
    "brunch": [],
@@ -550,8 +603,11 @@
   "elan": {
    "brunch": null,
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 45,
+    "high": 63
+   },
+   "level": 2,
    "vibe": [
     "good food",
     "good wine",
@@ -560,15 +616,19 @@
    ],
    "sources": [
     "https://elanamsterdam.nl",
-    "https://wanderlog.com/place/details/2717105"
+    "https://wanderlog.com/place/details/2717105",
+    "https://elanamsterdam.nl/menu/"
    ],
-   "note": "Home page only: no hours, no menu, no prices."
+   "note": "Home page only: no hours, no menu, no prices. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): voorgerechten 12-16, hoofdgerechten 23-32 (dishes to share left out), desserts 10-15."
   },
   "entrepot": {
    "brunch": [],
    "lunch": false,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 59,
+    "high": 79
+   },
+   "level": 3,
    "vibe": [
     "comfort food",
     "former billiards hall",
@@ -578,9 +638,10 @@
    "sources": [
     "http://www.restaurantentrepot.nl",
     "https://www.enprimeurclub.com/restaurants/entrepot-amsterdam-restaurant",
-    "https://www.iamsterdam.com/en/see-and-do/eating-and-drinking/restaurant-listing/restaurant-entrepot"
+    "https://www.iamsterdam.com/en/see-and-do/eating-and-drinking/restaurant-listing/restaurant-entrepot",
+    "https://restaurantentrepot.nl/wp-content/uploads/2026/10/Menu-Entrepot-14-10-2026.pdf"
    ],
-   "note": "Footer hours only: MA-ZA 18:00-01:00. No lunch or breakfast shown. Lunch false rests on this footer alone."
+   "note": "Footer hours only: MA-ZA 18:00-01:00. No lunch or breakfast shown. Lunch false rests on this footer alone. Price (16 Dec 2026, set menus): menus 4/5/6 courses 59/69/79."
   },
   "euro-pizza": {
    "brunch": null,
@@ -598,7 +659,7 @@
     "https://www.bartsboekje.com/en/euro-pizza-in-amsterdam-noord/",
     "https://wanderlog.com/place/details/3138815"
    ],
-   "note": "Site has no prices; menu as PDF."
+   "note": "Site has no prices; menu as PDF. Dec 2026: no menu readable on the site."
   },
   "europa": {
    "brunch": [],
@@ -625,15 +686,20 @@
    "brunch": [],
    "lunch": true,
    "price": {
-    "low": 33,
-    "high": 47
+    "low": 48,
+    "high": 65
    },
    "level": 2,
-   "vibe": [],
-   "sources": [
-    "https://www.pekelhaaring.nl"
+   "vibe": [
+    "Italian-rooted kitchen",
+    "pasta",
+    "oysters and snacks"
    ],
-   "note": "Hours Tu-Su 12:00-22:00, 'voor lunch & diner'; no breakfast or brunch stated. Price: a la carte per dish, starter+main computed as lowest antipasto 15.5 + lowest primo 17.5 = 33, and highest antipasto 17.5 + highest secondo 29.5 = 47. Not a menu price."
+   "sources": [
+    "https://www.pekelhaaring.nl",
+    "https://pekelhaaring.nl/"
+   ],
+   "note": "Hours Tu-Su 12:00-22:00, 'voor lunch & diner'; no breakfast or brunch stated. Price: a la carte per dish, starter+main computed as lowest antipasto 15.5 + lowest primo 17.5 = 33, and highest antipasto 17.5 + highest secondo 29.5 = 47. Not a menu price. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): antipasti 16.50-18.50, secondi 24.50-30.50, dolci 6.50-15.50 (sgroppino left out); replaces the starter+main figure 33-47. Vibe from the own site: 'Een keuken geworteld in de Italiaanse traditie', primi of pasta, oysters among the snacks."
   },
   "flore": {
    "brunch": null,
@@ -657,8 +723,11 @@
   "franzen": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 51,
+    "high": 80
+   },
+   "level": 3,
    "vibe": [
     "informal",
     "classic bistro",
@@ -668,9 +737,10 @@
    "sources": [
     "https://www.franzen.amsterdam",
     "https://www.amsterdamnow.com/en/restaurants/franzen-amsterdam-bar-and-diner-old-south",
-    "https://www.amsterdamsights.com/eatdrink/restaurants-zuid.html"
+    "https://www.amsterdamsights.com/eatdrink/restaurants-zuid.html",
+    "https://d4baf9bc-d25b-473b-b3af-765ebbbbf083.filesusr.com/ugd/1d2c47_9adb3df9de4e4999aab7ef5257a17596.pdf"
    ],
-   "note": "Lunch Wed-Sat 12.00-14.30 per site. No prices (PDF)."
+   "note": "Lunch Wed-Sat 12.00-14.30 per site. No prices (PDF). Price (16 Dec 2026, cheapest to dearest starter + main + dessert): starters 19-23, mains 27-36 (dry-aged per 100 g left out), desserts 5-21 (cheese 13-21)."
   },
   "fuku-ramen": {
    "brunch": [],
@@ -694,8 +764,11 @@
   "gebr-hartering": {
    "brunch": [],
    "lunch": false,
-   "price": null,
-   "level": 1,
+   "price": {
+    "low": 58,
+    "high": 83
+   },
+   "level": 3,
    "vibe": [
     "market-driven",
     "short changing menu",
@@ -704,9 +777,10 @@
    ],
    "sources": [
     "http://www.gebr-hartering.nl",
-    "https://www.opentable.com/r/gebr-hartering-amsterdam"
+    "https://www.opentable.com/r/gebr-hartering-amsterdam",
+    "https://www.gebr-hartering.nl/"
    ],
-   "note": "Site: 'open daily from 18:00', no lunch or brunch times. Address Peperstraat 10hs. No prices read. Price: OpenTable puts it at €30 and under per person. Michelin: €€. Amsterdam Foodie: €€€ (conflict)."
+   "note": "Site: 'open daily from 18:00', no lunch or brunch times. Address Peperstraat 10hs. No prices read. Price: OpenTable puts it at €30 and under per person. Michelin: €€. Amsterdam Foodie: €€€ (conflict). Price (16 Dec 2026, set menus): 5 and 7 course menus 57.50 and 82.50 (homepage); dagmenu PDF says 60/55 veg/85."
   },
   "gitane": {
    "brunch": null,
@@ -731,8 +805,11 @@
   "helling-7": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 60,
+    "high": 70
+   },
+   "level": 3,
    "vibe": [
     "private dining",
     "group lunch",
@@ -742,9 +819,10 @@
    "sources": [
     "https://www.helling7.nl",
     "https://roadbook.com/amsterdam/city-guide/best-restaurants-bars-amsterdam-noord",
-    "https://bestdishesat.com/amsterdam/best/grilled-steak"
+    "https://bestdishesat.com/amsterdam/best/grilled-steak",
+    "https://helling7.yourhotelwebsite.com/upload/files/dec%20%20Menukaart%20%20NL%20(1).pdf"
    ],
-   "note": "Lunch Sa and Su 12-15 per site ('Lunch Zaterdag & Zondag 12:00-15:00'). Sunday hours from 12 not named as brunch."
+   "note": "Lunch Sa and Su 12-15 per site ('Lunch Zaterdag & Zondag 12:00-15:00'). Sunday hours from 12 not named as brunch. Price (16 Dec 2026, set menus): chef's menu 4/5 courses 60/70."
   },
   "hoi-tin": {
    "brunch": null,
@@ -792,7 +870,7 @@
     "low": 18,
     "high": 45
    },
-   "level": 1,
+   "level": 2,
    "vibe": [
     "Greek",
     "park setting",
@@ -803,7 +881,7 @@
     "https://mapthemeal.com/amsterdam/oud-west/ikaria-park",
     "https://amsterdamfoodie.nl/?p=8207"
    ],
-   "note": "Site not readable: certificate error on https://www.ikariapark.nl and http://www.ikariapark.nl. Search snippets only (not fetched); not used. Price: €18 to €45 per person (Mapthemeal aggregator); Amsterdam Sights: €€"
+   "note": "Site not readable: certificate error on https://www.ikariapark.nl and http://www.ikariapark.nl. Search snippets only (not fetched); not used. Price: €18 to €45 per person (Mapthemeal aggregator); Amsterdam Sights: €€ Level 1 set to 2 on 16 Dec 2026: the midpoint of 18-45 is 31.5."
   },
   "kaagman-kortekaas": {
    "brunch": [],
@@ -839,7 +917,7 @@
     "https://www.bartsboekje.com/en/kamer-bar-amsterdam/",
     "https://www.amsterdamnow.com/en/?p=81829"
    ],
-   "note": "Hours not on pages read. Menu prices only in an image."
+   "note": "Hours not on pages read. Menu prices only in an image. Dec 2026: a la carte plates portioned to share between two, example menu as an image; no per-person basis."
   },
   "ken-sushi": {
    "brunch": [],
@@ -848,7 +926,7 @@
     "low": 80,
     "high": 150
    },
-   "level": 3,
+   "level": 4,
    "vibe": [
     "omakase",
     "cozy",
@@ -857,13 +935,16 @@
    "sources": [
     "https://www.kensushi.nl"
    ],
-   "note": "Omakase Experience EUR 80 p.p., Advanced EUR 150 p.p., drinks extra. Hours Wed-Sun 17:00-00:00, seatings 17:30 and 20:30. Reservations online only. Level 3 uses the Experience menu; Advanced would be level 4."
+   "note": "Omakase Experience EUR 80 p.p., Advanced EUR 150 p.p., drinks extra. Hours Wed-Sun 17:00-00:00, seatings 17:30 and 20:30. Reservations online only. Level 3 uses the Experience menu; Advanced would be level 4. Level 3 set to 4 on 16 Dec 2026: the midpoint of 80-150 is 115."
   },
   "kid-amsterdam": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 45,
+    "high": 59
+   },
+   "level": 2,
    "vibe": [
     "nostalgic",
     "good vibes",
@@ -872,9 +953,10 @@
    ],
    "sources": [
     "https://kidamsterdam.com",
-    "https://joinpearl.co/restaurants/amsterdam-netherlands/kid"
+    "https://joinpearl.co/restaurants/amsterdam-netherlands/kid",
+    "https://drive.google.com/file/d/1XzBNB7ipNBkQDpVYiIMeWJ0PjhndCeUq/view"
    ],
-   "note": "Coffee Fri-Su 10:00-16:30 and lunch Fri-Su 11:30-16:30 stated; page never says brunch or breakfast. Listed prices are single dishes only (plie 27, shared steak 94)."
+   "note": "Coffee Fri-Su 10:00-16:30 and lunch Fri-Su 11:30-16:30 stated; page never says brunch or breakfast. Listed prices are single dishes only (plie 27, shared steak 94). Price (16 Dec 2026, cheapest to dearest starter + main + dessert): starters 14-16, mains 20-32, dessert 11."
   },
   "kims-so-korean-food": {
    "brunch": null,
@@ -891,7 +973,7 @@
     "https://www.quandoo.nl/en/place/kims-so-korean-food-oost-106851/reviews",
     "https://mapthemeal.com/amsterdam/centrum/kims-so"
    ],
-   "note": "No site in batch. Search results only (snippets, pages not read), no prices or menu found. Not used."
+   "note": "No site in batch. Search results only (snippets, pages not read), no prices or menu found. Not used. Dec 2026: no own site on record; no allowed source with a menu price found."
   },
   "kiri": {
    "brunch": [],
@@ -906,9 +988,10 @@
    ],
    "sources": [
     "https://www.okura.nl/kiri",
-    "https://joinpearl.co/restaurants/amsterdam/kiri"
+    "https://joinpearl.co/restaurants/amsterdam/kiri",
+    "https://irp.cdn-website.com/8f717bcf/files/uploaded/KIRI_HerfstMenu_100x204mm_2026ENG_V2.pdf"
    ],
-   "note": "Lunch Tue-Fri 12:00-14:00 and first Sunday of month. Only lunch service listed. Bento EUR 74 and 78 are special menus; standard price not stated."
+   "note": "Lunch Tue-Fri 12:00-14:00 and first Sunday of month. Only lunch service listed. Bento EUR 74 and 78 are special menus; standard price not stated. Dec 2026: lunch only (bento 58 on the autumn menu PDF, 74-78 on the page), no dinner price."
   },
   "la-vallade": {
    "brunch": [],
@@ -931,8 +1014,11 @@
   "marie": {
    "brunch": [],
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 55,
+    "high": 92
+   },
+   "level": 3,
    "vibe": [
     "waterfront",
     "cosy elegant",
@@ -941,9 +1027,10 @@
    ],
    "sources": [
     "https://marieamsterdam.com",
-    "https://www.enprimeurclub.com/restaurants/marie"
+    "https://www.enprimeurclub.com/restaurants/marie",
+    "https://online.flippingbook.com/view/926108405/"
    ],
-   "note": "Lunch Mo-Fr 12:00-14:00, Sa-Su 12:30-14:00; dinner daily 18:00-21:00. No breakfast or brunch. Menus are flippingbook PDFs, not read."
+   "note": "Lunch Mo-Fr 12:00-14:00, Sa-Su 12:30-14:00; dinner daily 18:00-21:00. No breakfast or brunch. Menus are flippingbook PDFs, not read. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): entrées 18-19, plats principaux 26-58 (côte de boeuf to share left out), desserts 11-15."
   },
   "meneer-de-wit-heeft-honger": {
    "brunch": [],
@@ -961,7 +1048,7 @@
     "https://intravel.net/amsterdam/restaurants-cafes/meneer-de-wit-heeft-honger",
     "https://www.amsterdamnow.com/en/?p=85553"
    ],
-   "note": "Own site http://www.meneerdewitheefthonger.nl returned 404 (both http and https). iAmsterdam lists Wed-Sun 18:00-22:00 only, no brunch or lunch stated: brunch [] and lunch false rest on those hours alone. No prices found."
+   "note": "Own site http://www.meneerdewitheefthonger.nl returned 404 (both http and https). iAmsterdam lists Wed-Sun 18:00-22:00 only, no brunch or lunch stated: brunch [] and lunch false rest on those hours alone. No prices found. Dec 2026: own site still 404; press prices found were dated, not used."
   },
   "mesa-mesa": {
    "brunch": null,
@@ -977,15 +1064,19 @@
    "sources": [
     "https://www.mesamesa.nl",
     "https://www.opentable.co.uk/r/mesa-mesa-amsterdam",
-    "https://www.amsterdamnow.com/en/restaurants/mesa-mesa-amsterdam-de-pijp/"
+    "https://www.amsterdamnow.com/en/restaurants/mesa-mesa-amsterdam-de-pijp/",
+    "https://www.mesamesa.nl/menu"
    ],
-   "note": "Sat open 12:00, Sun 12:00; lunch not labelled. No prices. Price: price range €31 to €50 (OpenTable listing)"
+   "note": "Sat open 12:00, Sun 12:00; lunch not labelled. No prices. Price: price range €31 to €50 (OpenTable listing) Dec 2026: tapas to share, no courses (Christmas menu 99.50/149.50 is a holiday special)."
   },
   "nikotin": {
    "brunch": [],
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 75,
+    "high": 75
+   },
+   "level": 3,
    "vibe": [
     "walk-in",
     "restobar",
@@ -994,9 +1085,10 @@
    ],
    "sources": [
     "https://www.nikotin.nl/",
-    "https://www.bartsboekje.com/nikotin-amsterdam-noord/"
+    "https://www.bartsboekje.com/nikotin-amsterdam-noord/",
+    "https://drive.google.com/file/d/1VfWMl03g6DdHAUiiLytxBAZ6G0Zeufex/view"
    ],
-   "note": "Hours Wed-Sat from 18:00, Sun from 13:00, no morning service listed. Bar 'always open for walk-in'. Food menu is a Google Drive link, not read. Brunch [] inferred from hours."
+   "note": "Hours Wed-Sat from 18:00, Sun from 13:00, no morning service listed. Bar 'always open for walk-in'. Food menu is a Google Drive link, not read. Brunch [] inferred from hours. Price (16 Dec 2026, set menus): luxury menu Nikotin Extravaganza 75 p/p; a la carte dishes 12-36, desserts 10-12."
   },
   "nk-thai-noodles": {
    "brunch": [],
@@ -1020,8 +1112,11 @@
   "nnea": {
    "brunch": [],
    "lunch": false,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 33,
+    "high": 56
+   },
+   "level": 2,
    "vibe": [
     "pizza",
     "card only",
@@ -1030,15 +1125,19 @@
    ],
    "sources": [
     "https://www.nneapizza.com/",
-    "https://wanderlog.com/place/details/1187846/nnea-pizza"
+    "https://wanderlog.com/place/details/1187846/nnea-pizza",
+    "https://www.nneapizza.com/_files/ugd/8812ec_6daa912f35c849b5b47a80a90bbc8cc8.pdf"
    ],
-   "note": "Brunch [] and lunch false rest on site hours '7 days open from 17:30' only. 'Strictly NO CASH POLICY' stated."
+   "note": "Brunch [] and lunch false rest on site hours '7 days open from 17:30' only. 'Strictly NO CASH POLICY' stated. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): starters 10.50-19.50, pizzas and mains 12.50-24.50, desserts 10-11.50."
   },
   "omi": {
    "brunch": [],
    "lunch": false,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 55,
+    "high": 55
+   },
+   "level": 2,
    "vibe": [
     "chef's menu",
     "compact wine list",
@@ -1046,15 +1145,19 @@
     "dinner Tue-Sat from 17:00"
    ],
    "sources": [
-    "https://omiamsterdam.nl"
+    "https://omiamsterdam.nl",
+    "https://omiamsterdam.nl/menu-wijn/"
    ],
-   "note": "Dinner Tue-Sat from 17:00 only. No prices on page."
+   "note": "Dinner Tue-Sat from 17:00 only. No prices on page. Price (16 Dec 2026, set menus): seasonal 3-course chef's menu 55 pp."
   },
   "restaurant-212": {
    "brunch": [],
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 258,
+    "high": 328
+   },
+   "level": 4,
    "vibe": [
     "creative",
     "open kitchen",
@@ -1063,9 +1166,10 @@
    "sources": [
     "https://www.212.amsterdam/restaurant-212",
     "https://elizabethonfood.com/content/1653/2/index.html",
-    "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/restaurant-212"
+    "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/restaurant-212",
+    "https://d40d7607-b30d-43e8-b7bf-7e0391e3aa63.filesusr.com/ugd/0d6402_202fc0df973f4e96b8d43c816c128ed4.pdf"
    ],
-   "note": "Lunch Wed-Sat 12:00-13:30, dinner Tu-Sat 18:30-21:00. No brunch or breakfast listed. No menu prices read."
+   "note": "Lunch Wed-Sat 12:00-13:30, dinner Tu-Sat 18:30-21:00. No brunch or breakfast listed. No menu prices read. Price (16 Dec 2026, set menus): 3 courses of choice 258, 4 courses 328, chef's menu 268."
   },
   "restaurant-kyo": {
    "brunch": [],
@@ -1074,7 +1178,7 @@
     "low": 29,
     "high": 43
    },
-   "level": 1,
+   "level": 2,
    "vibe": [
     "gastropub",
     "casual",
@@ -1086,13 +1190,16 @@
     "https://intravel.net/amsterdam/restaurants-cafes/restaurant-kyo",
     "https://www.amsterdamfoodie.nl/amsterdam-food-guide/japanese-restaurants-in-amsterdam/"
    ],
-   "note": "Contact hours 17:00-00:00 daily and dinner-only wording, but the COVID notice on the page is dated 2020, so hours may be stale. Per-dish prices only (3.55-33.95). Price: average price for a meal 29 - 43 EUR (Intravel directory)"
+   "note": "Contact hours 17:00-00:00 daily and dinner-only wording, but the COVID notice on the page is dated 2020, so hours may be stale. Per-dish prices only (3.55-33.95). Price: average price for a meal 29 - 43 EUR (Intravel directory) Level 1 set to 2 on 16 Dec 2026: the midpoint of 29-43 is 36."
   },
   "restobar-massalia": {
    "brunch": null,
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 50,
+    "high": 50
+   },
+   "level": 2,
    "vibe": [
     "restobar",
     "brasserie level",
@@ -1102,9 +1209,10 @@
    "sources": [
     "https://www.restobarmassalia.nl/",
     "https://foodle.pro/restaurants/amsterdam/massalia-restobar",
-    "https://www.amsterdamnow.com/en/restaurants/massalia-restaurant-french-greek-east-terrace/"
+    "https://www.amsterdamnow.com/en/restaurants/massalia-restaurant-french-greek-east-terrace/",
+    "https://restobarmassalia.yourhospitalitywebsite.com/upload/files/260915-Massalia-diner-A5-NL.pdf"
    ],
-   "note": "Hours Mo-Th 16-00, Fr 16-01, Sa-Su 12-00/01; no lunch or brunch stated."
+   "note": "Hours Mo-Th 16-00, Fr 16-01, Sa-Su 12-00/01; no lunch or brunch stated. Price (16 Dec 2026, set menus): Greek Family, 3 rounds of shared dishes, 50 pp excl. dessert (whole table); otherwise small plates."
   },
   "rijsel": {
    "brunch": [],
@@ -1125,8 +1233,11 @@
   "roef": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 46,
+    "high": 46
+   },
+   "level": 2,
    "vibe": [
     "neighbourhood bistro",
     "seasonal",
@@ -1135,9 +1246,10 @@
    ],
    "sources": [
     "https://roef-amsterdam.nl/",
-    "https://www.amsterdamnow.com/en/?p=76599"
+    "https://www.amsterdamnow.com/en/?p=76599",
+    "https://roef-amsterdam.nl/wp-content/uploads/Roef_dec-NL.pdf"
    ],
-   "note": "Open Tu-Sa from 11:00, Su-Mo closed. Text: 'een goeie koffie, een lekkere lunch of een avond tafelen'. Morning service not clear, so brunch null. No prices."
+   "note": "Open Tu-Sa from 11:00, Su-Mo closed. Text: 'een goeie koffie, een lekkere lunch of een avond tafelen'. Morning service not clear, so brunch null. No prices. Price (16 Dec 2026, set menus): 3-course choice menu 46."
   },
   "roux": {
    "brunch": null,
@@ -1215,13 +1327,16 @@
     "https://septemberamsterdam.nl",
     "https://wanderlog.com/place/details/10140819/september-amsterdam"
    ],
-   "note": "Hours Wed-Thu 17:00-23:00, Fri 17:00-00:00, Sat 13:00-22:00; Sun-Tue not listed. No lunch or brunch stated. Menu not read."
+   "note": "Hours Wed-Thu 17:00-23:00, Fri 17:00-00:00, Sat 13:00-22:00; Sun-Tue not listed. No lunch or brunch stated. Menu not read. Dec 2026: no menu on the site."
   },
   "showw": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 139,
+    "high": 139
+   },
+   "level": 4,
    "vibe": [
     "high-end comfort food",
     "contemporary",
@@ -1230,15 +1345,19 @@
    ],
    "sources": [
     "https://www.restaurantshoww.com",
-    "https://www.enprimeurclub.com/restaurants/restaurant-showw-amsterdam-restaurant"
+    "https://www.enprimeurclub.com/restaurants/restaurant-showw-amsterdam-restaurant",
+    "https://www.restaurantshoww.com/en/menu"
    ],
-   "note": "Lunch Mo 12:00-13:30 and Su; dinner Mo and Th-Su 18:00-20:30. Sat and Tue/Wed hours not stated. No breakfast line."
+   "note": "Lunch Mo 12:00-13:30 and Su; dinner Mo and Th-Su 18:00-20:30. Sat and Tue/Wed hours not stated. No breakfast line. Price (16 Dec 2026, set menus): 5-course tasting menu 139 (regular and vegetarian); a la carte without prices."
   },
   "sinck": {
    "brunch": null,
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 56,
+    "high": 78
+   },
+   "level": 3,
    "vibe": [
     "wine bar",
     "relaxed dinner",
@@ -1247,9 +1366,10 @@
    ],
    "sources": [
     "https://www.sinckamsterdam.nl",
-    "https://wanderlog.com/place/details/4525264"
+    "https://wanderlog.com/place/details/4525264",
+    "https://www.sinckamsterdam.nl/_files/ugd/5f90c0_916fd61189214c47b80c16de00bf59a5.pdf"
    ],
-   "note": "Sunday lunch ('op zondag ... lunch of vroeg diner'). Mo-Sa lunch 'op aanvraag' (on request), so lunch true is for Sunday only."
+   "note": "Sunday lunch ('op zondag ... lunch of vroeg diner'). Mo-Sa lunch 'op aanvraag' (on request), so lunch true is for Sunday only. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): starters 17-25, mains 25-34 (ribeye for two left out), desserts 14-19 (canelé per piece left out)."
   },
   "sinne": {
    "brunch": null,
@@ -1258,7 +1378,7 @@
     "low": 85,
     "high": 125
    },
-   "level": 3,
+   "level": 4,
    "vibe": [
     "informal luxury",
     "multi-course dinner",
@@ -1269,7 +1389,7 @@
     "http://www.restaurantsinne.nl",
     "https://stefangourmet.com/2026/02/07/restaurant-sinne-amsterdam-review/"
    ],
-   "note": "Lunch Sat and Sun 12:00-16:00. Menu prices not on page. Price: four courses €85, five courses €105, six courses €125 (review dated 7 Feb 2026)"
+   "note": "Lunch Sat and Sun 12:00-16:00. Menu prices not on page. Price: four courses €85, five courses €105, six courses €125 (review dated 7 Feb 2026) Level 3 set to 4 on 16 Dec 2026: the midpoint of 85-125 is 105."
   },
   "tannay": {
    "brunch": [],
@@ -1301,7 +1421,7 @@
     "https://mapthemeal.com/amsterdam/centrum/taste-of-culture",
     "https://www.airbnb.com/things-to-do/places/565661"
    ],
-   "note": "No site on record. Search results (not fetched) put it at Korte Leidsedwarsstraat, not De Weteringschans; address and hours unconfirmed. Not used. Price: prices range from €12 to €25 per person (one guide estimate; not verified, the restaurant's page returned 403)"
+   "note": "No site on record. Search results (not fetched) put it at Korte Leidsedwarsstraat, not De Weteringschans; address and hours unconfirmed. Not used. Price: prices range from €12 to €25 per person (one guide estimate; not verified, the restaurant's page returned 403) Dec 2026: no own site on record; no allowed source with a menu price found."
   },
   "thai-thai-poppetje": {
    "brunch": null,
@@ -1317,9 +1437,10 @@
    "sources": [
     "https://thaithaipoppetje.nl",
     "https://mapthemeal.com/amsterdam/oud-west/thai-thai-poppetje",
-    "https://www.timeout.com/amsterdam/restaurants/best-restaurants-in-amsterdam"
+    "https://www.timeout.com/amsterdam/restaurants/best-restaurants-in-amsterdam",
+    "https://thaithaipoppetje.nl/menukaart/"
    ],
-   "note": "Dishes named without prices."
+   "note": "Dishes named without prices. Dec 2026: menu has starters 9.50-17 and mains 23-26 but desserts unpriced ('ask for our daily dessert'), so no three-course price."
   },
   "toet": {
    "brunch": [],
@@ -1335,15 +1456,19 @@
    "sources": [
     "https://www.toetamsterdam.nl",
     "https://guide.michelin.com/be/nl/noord-holland/amsterdam/restaurant/toet-amsterdam",
-    "https://www.bartsboekje.com/en/restaurant-toet-amsterdam/"
+    "https://www.bartsboekje.com/en/restaurant-toet-amsterdam/",
+    "https://www.toetamsterdam.nl/wp-content/uploads/2026/12/Toet-menu-NL-december-2026.pdf"
    ],
-   "note": "Hours Mon-Sun 17:30-22:00 only. Menu PDF not read. Search says Toet is at Europaplein (Zuid), not Scheldebuurt: area to check."
+   "note": "Hours Mon-Sun 17:30-22:00 only. Menu PDF not read. Search says Toet is at Europaplein (Zuid), not Scheldebuurt: area to check. Dec 2026: December menu PDF lists voor, tussen and hoofd (19-74) but no desserts, so no three-course price."
   },
   "toscanini": {
    "brunch": [],
    "lunch": true,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 57,
+    "high": 71
+   },
+   "level": 3,
    "vibe": [
     "regional Italian",
     "casual",
@@ -1352,9 +1477,10 @@
    "sources": [
     "http://www.restauranttoscanini.nl",
     "https://wanderlog.com/place/details/1187847/toscanini",
-    "https://www.belvicci.com/restaurant/netherlands/amsterdam-centrum-amsterdam-jordaan/toscanini"
+    "https://www.belvicci.com/restaurant/netherlands/amsterdam-centrum-amsterdam-jordaan/toscanini",
+    "https://restauranttoscanini.nl/wp-content/uploads/menukaart-feb-web.pdf"
    ],
-   "note": "Mo-Th 18:00-21:30, Fr-Sa 12:00-14:00 and 18:00-21:30, Su closed. No brunch stated. Price list not read on homepage."
+   "note": "Mo-Th 18:00-21:30, Fr-Sa 12:00-14:00 and 18:00-21:30, Su closed. No brunch stated. Price list not read on homepage. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): antipasti 19-22, secondi 27-31 (costata for two left out), dolci 11-18 (gelato per scoop left out)."
   },
   "troef": {
    "brunch": [],
@@ -1370,9 +1496,10 @@
    "sources": [
     "https://troefamsterdam.nl",
     "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/troef",
-    "https://joinpearl.co/restaurants/troef-amsterdam-restaurant"
+    "https://joinpearl.co/restaurants/troef-amsterdam-restaurant",
+    "https://troefamsterdam.nl/wp-content/uploads/2026/11/TROEF_Menukaart_A4_ENGELS-20-nov_page-0001.jpg"
    ],
-   "note": "Only dinner hours stated: Mo-Su 17:30-23:00. No prices. Wine and dinner menus are pages, read as links only."
+   "note": "Only dinner hours stated: Mo-Su 17:30-23:00. No prices. Wine and dinner menus are pages, read as links only. Dec 2026: menu image (20 Nov) has starter, entree, main and cheese but no desserts, so no three-course price."
   },
   "twee-prinsen": {
    "brunch": null,
@@ -1391,7 +1518,7 @@
     "https://www.yourlittleblackbook.me/en/cafe-twee-prinsen-amsterdam/",
     "https://www.theinfatuation.com/amsterdam/reviews/cafe-twee-prinsen"
    ],
-   "note": "Site gives hours and door policy only, no menu."
+   "note": "Site gives hours and door policy only, no menu. Dec 2026: site has hours and door policy only."
   },
   "utage-sake-bar": {
    "brunch": [],
@@ -1408,7 +1535,7 @@
     "https://www.utage-sakebar.nl/",
     "https://www.eventbrite.nl/e/tickets-sake-for-wine-people-guided-tasting-bites-amsterdam-1645535574199"
    ],
-   "note": "Brunch [] and lunch false rest on site hours Mo-Sa 17:30-23:00, Su closed. No prices."
+   "note": "Brunch [] and lunch false rest on site hours Mo-Sa 17:30-23:00, Su closed. No prices. Dec 2026: no menu prices on the site."
   },
   "vin-fou": {
    "brunch": null,
@@ -1424,9 +1551,10 @@
    "sources": [
     "https://www.vinfou.nl",
     "https://www.bartsboekje.com/en/vin-fou-amsterdam/",
-    "https://joinpearl.co/restaurants/amsterdam/vin-fou"
+    "https://joinpearl.co/restaurants/amsterdam/vin-fou",
+    "https://vinfou.holding.yourhospitalitywebsite.com/upload/files/260916-VINFOU-MENU.pdf"
    ],
-   "note": "Sat/Sun open 12:00, Mon-Thu 15:30. No prices. Walk-in stated."
+   "note": "Sat/Sun open 12:00, Mon-Thu 15:30. No prices. Walk-in stated. Dec 2026: menu PDF is wine-bar plates and a family-style plat du jour, no courses."
   },
   "vinkeles": {
    "brunch": [],
@@ -1451,8 +1579,11 @@
   "vrr": {
    "brunch": null,
    "lunch": null,
-   "price": null,
-   "level": null,
+   "price": {
+    "low": 30,
+    "high": 68
+   },
+   "level": 2,
    "vibe": [
     "reinvented classics",
     "historic 1895 building",
@@ -1461,9 +1592,10 @@
    ],
    "sources": [
     "https://vrr.rest",
-    "https://smaak.substack.com/p/double-dutch-vrr-and-stadsbakkerij"
+    "https://smaak.substack.com/p/double-dutch-vrr-and-stadsbakkerij",
+    "https://vrr.rest/downloads/menu-nl.pdf"
    ],
-   "note": "Dinner Tu-Sa from 18:00; Sun and Mo not stated. Lunch only as special events (Sun 29 Nov, 1 Jan). Diner de Quartier 29.50 for main, bread, salad and dessert, per person not stated, so price left null."
+   "note": "Dinner Tu-Sa from 18:00; Sun and Mo not stated. Lunch only as special events (Sun 29 Nov, 1 Jan). Diner de Quartier 29.50 for main, bread, salad and dessert, per person not stated, so price left null. Price (16 Dec 2026, set menus): menus 4 courses 59, 5 courses 68, Diner de Quartier (main, bread, salad, dessert) 29.50."
   },
   "watergang": {
    "brunch": null,
@@ -1498,7 +1630,7 @@
     "https://www.bartsboekje.com/en/weinlokal-stern-amsterdam/",
     "https://www.amsterdamnow.com/en/restaurants/weinlokal-stern-restaurant-german-cuisine/"
    ],
-   "note": "Lunch Sunday only, 12:30-14:00. Wine card EUR 38-75 is drinks; dish prices not stated."
+   "note": "Lunch Sunday only, 12:30-14:00. Wine card EUR 38-75 is drinks; dish prices not stated. Dec 2026: site names dishes, no dish prices (EUR 38-75 is the wine list)."
   },
   "wils": {
    "brunch": null,
@@ -1515,7 +1647,7 @@
     "https://restaurantwils.nl/",
     "https://www.theworlds50best.com/discovery/Establishments/Netherlands/Amsterdam/Restaurant-Wils.html"
    ],
-   "note": "Page shows only the name 'Wils Restaurant & Wils Bakery Café' and navigation. No hours, menu or prices. Nothing read."
+   "note": "Page shows only the name 'Wils Restaurant & Wils Bakery Café' and navigation. No hours, menu or prices. Nothing read. Dec 2026: site shows no content; press prices found were dated or disagreed, not used."
   },
   "xiang": {
    "brunch": [],
@@ -1528,9 +1660,10 @@
     "bold and vibrant"
    ],
    "sources": [
-    "https://www.xiangamsterdam.com"
+    "https://www.xiangamsterdam.com",
+    "https://cdn.prod.website-files.com/6a4ba45799831ebe9113516e/6aa80b57e81270e66160b194_4d13f68b88d0dfac3ac688e08078d0cf_Xiang%20menu%20New%20-2026.pdf"
    ],
-   "note": "Hours Su-Th 12:00-22:30, Fr-Sa 12:00-23:30; no lunch stated. Dishes are shared-style plates (18.90-25.90 main, 9.90 egg), so no per-person figure."
+   "note": "Hours Su-Th 12:00-22:30, Fr-Sa 12:00-23:30; no lunch stated. Dishes are shared-style plates (18.90-25.90 main, 9.90 egg), so no per-person figure. Dec 2026: menu PDF is family-style dishes without courses (dishes 9.90-48.90, desserts 4.90-8.90)."
   },
   "zoldering": {
    "brunch": [],
@@ -1545,9 +1678,10 @@
    "sources": [
     "https://www.zoldering.nl/",
     "https://wanderlog.com/place/details/1395609",
-    "https://www.openingstijden.nl/Zoldering/Amsterdam/Utrechtsestraat-141H/"
+    "https://www.openingstijden.nl/Zoldering/Amsterdam/Utrechtsestraat-141H/",
+    "https://www.zoldering.nl/_files/ugd/c997aa_90e99073bf114c93b275b998ffb0323d.pdf"
    ],
-   "note": "Fetched page mixed with content for Lof, de Wijnwinkel and Boon & de Koot; cannot tell which is Zoldering. Only 'keuken tot 22:00' Fri-Sat found; not read as lunch. Needs a second look."
+   "note": "Fetched page mixed with content for Lof, de Wijnwinkel and Boon & de Koot; cannot tell which is Zoldering. Only 'keuken tot 22:00' Fri-Sat found; not read as lunch. Needs a second look. Dec 2026: menu PDF has no course headings and lists dishes in blocks to share; price stays unknown."
   }
  }
 }
