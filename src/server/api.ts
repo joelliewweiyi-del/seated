@@ -325,6 +325,10 @@ export function createApi(d: ApiDeps): Hono {
     if (merged.dateFrom && merged.dateTo && merged.dateFrom > merged.dateTo) {
       throw new BadRequest('The end date is before the start date.');
     }
+    // The radar pauses a watch once its last day has passed; resuming it as is would only be paused again.
+    if (merged.status === 'watching' && merged.dateTo !== null && merged.dateTo < localDate(new Date())) {
+      throw new BadRequest(`This watch ended on ${merged.dateTo}. Change its dates before resuming it.`);
+    }
     if (patch.status === 'watching' && store.hasLiveBooking(id, localDate(new Date()))) {
       throw new BadRequest('This watch already has a table booked. Add a new watch to look for another one.');
     }

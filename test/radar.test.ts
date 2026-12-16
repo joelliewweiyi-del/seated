@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LOUD, QUIET, Store, type WatchInput } from '../src/server/db';
-import { AUTOBOOK_WINDOW_MS, POLITE_FLOOR_SECONDS, pollInterval, Radar, QUIET_REOPEN_MS, READ_LIMIT_MS } from '../src/server/radar';
+import { AUTOBOOK_WINDOW_MS, POLITE_FLOOR_SECONDS, pollInterval, Radar, QUIET_REOPEN_MS, READ_LIMIT_MS, REPEAT_AFTER_MIN } from '../src/server/radar';
 import { demoPlatform } from '../src/server/platforms/demo';
 import { memoryNotifier } from '../src/server/notify';
 import type { BookResult, Platform, Slot } from '../src/server/platforms/types';
@@ -1036,5 +1036,184 @@ describe('quiet hours', () => {
     await radar.tick({ all: true });
     expect(tablePushes(notifier)).toHaveLength(1);
     expect(tablePushes(notifier)[0]!.priority).toBe('max');
+  });
+});
+
+describe('watches past their last day', () => {
+  it('pauses a watch whose end date has passed, quietly closes its tables and stops reading it', async () => {
+    const { store, demo, notifier, radar, watch, advance } = setup();
+    const w = watch({ dateFrom: FRI, dateTo: FRI });
+    await radar.tick({ all: true });
+    demo.open('klepel', FRI, '19:30');
+    await radar.tick({ all: true });
+    expect(store.openSightings(w.id)).toHaveLength(1);
+    const pushes = notifier.sent.length;
+
+    advance(4 * 24 * 60 * MIN); // Saturday 10 Oct: Friday is over
+    const report = await radar.tick({ all: true });
+    expect(store.getWatch(w.id)!.status).toBe('paused');
+    expect(store.openSightings(w.id)).toHaveLength(0);
+    expect(store.watchCheckedDates(w.id).size).toBe(0);
+    expect(report.restaurants).toBe(0); // not read, so it does not count as a check for /api/health
+    expect(store.listChecks(10)).toHaveLength(2);
+    expect(notifier.sent).toHaveLength(pushes); // no "Gone" for a table whose evening simply passed
+  });
+
+  it('leaves open-ended watches and watches that end today alone', async () => {
+    const { store, radar, watch } = setup();
+    const open = watch();
+    const endsToday = watch({ dateFrom: '2026-10-06', dateTo: '2026-10-06' });
+    const ended = watch({ dateFrom: '2026-10-01', dateTo: '2026-10-05' });
+    const report = await radar.tick({ all: true });
+    expect(store.getWatch(open.id)!.status).toBe('watching');
+    expect(store.getWatch(endsToday.id)!.status).toBe('watching');
+    expect(store.getWatch(ended.id)!.status).toBe('paused');
+    expect(report.watches).toBe(2);
+  });
+});
+
+describe('repeat alarm (scarce table on a dated watch)', () => {
+  const stills = (n: ReturnType<typeof memoryNotifier>) => n.sent.filter((p) => p.title.startsWith('Still open'));
+
+  /** A dated watch with one table loudly pushed at the returned time. */
+  async function pushed(opts: Parameters<typeof setup>[0] = {}, over: Partial<WatchInput> = {}, source: string | null = null) {
+    const s = setup(opts);
+    const input: WatchInput = {
+      restaurantId: 'klepel',
+      partySize: 2,
+      dateFrom: FRI,
+      dateTo: FRI,
+      weekdays: null,
+      timeFrom: '19:00',
+      timeTo: '21:00',
+      autoBook: false,
+      ...over,
+    };
+    const w = s.store.createWatch(input, START.toISOString(), source);
+    await s.radar.tick({ all: true }); // first read
+    s.demo.open('klepel', FRI, '19:30');
+    await s.radar.tick({ all: true });
+    expect(s.notifier.sent.map((p) => p.priority)).toEqual(['max']);
+    return { ...s, w };
+  }
+
+  /** Ticks every `step` minutes for `minutes`; returns the minute marks at which a "Still open" push went out. */
+  async function run(s: Awaited<ReturnType<typeof pushed>>, minutes: number, step = 0.5) {
+    const fired: number[] = [];
+    for (let t = step; t <= minutes; t += step) {
+      s.advance(step * MIN);
+      const before = stills(s.notifier).length;
+      await s.radar.tick({ all: true });
+      if (stills(s.notifier).length > before) fired.push(t);
+    }
+    return fired;
+  }
+
+  it('repeats at 1, 2, 3, 5, 10, 20 and 30 minutes while the table stays open, then stops', async () => {
+    const s = await pushed();
+    expect(await run(s, 45)).toEqual([...REPEAT_AFTER_MIN]);
+    expect(stills(s.notifier).map((p) => p.title)).toEqual(
+      REPEAT_AFTER_MIN.map((_, i) => `Still open (${i + 1}/7): Café de Klepel`),
+    );
+    const last = stills(s.notifier).at(-1)!;
+    expect(last).toMatchObject({ priority: 'max', tags: ['rotating_light'] });
+    expect(last.url).toContain('date=2026-10-09');
+    expect(last.body).toBe('2 people\nFri 9 Oct 19:30');
+  });
+
+  it('never repeats on an open-ended watch: those push once', async () => {
+    const s = await pushed({}, { dateFrom: null, dateTo: null });
+    expect(await run(s, 40)).toEqual([]);
+  });
+
+  it('never repeats on a watch made from a seated.food list', async () => {
+    const s = await pushed({}, {}, 'list');
+    expect(await run(s, 40)).toEqual([]);
+  });
+
+  it('never repeats on a failed read: an error is no proof the table is still there', async () => {
+    const demo = demoPlatform();
+    let failing = false;
+    const flaky: Platform = { ...demo, getSlots: (r, d, p) => (failing ? Promise.reject(new Error('timeout')) : demo.getSlots(r, d, p)) };
+    const base = setup({ platform: flaky });
+    const w = base.watch({ dateFrom: FRI, dateTo: FRI });
+    await base.radar.tick({ all: true });
+    demo.open('klepel', FRI, '19:30');
+    await base.radar.tick({ all: true });
+    expect(base.notifier.sent.map((p) => p.priority)).toEqual(['max']);
+    const s = { ...base, w };
+    failing = true;
+    expect(await run(s, 40)).toEqual([]);
+    expect(s.store.openSightings(s.w.id)).toHaveLength(1); // kept open, as on any failed read
+    failing = false;
+    expect(await run(s, 5)).toEqual([0.5]); // back: one push, at the step the time has reached
+    expect(stills(s.notifier).map((p) => p.title)).toEqual(['Still open (7/7): Café de Klepel']);
+  });
+
+  it('stays quiet in quiet hours, and sends one push, not a burst, when they end', async () => {
+    const s = setup({ quietHours: { from: '00:00', to: '08:00' } });
+    s.watch({ dateFrom: FRI, dateTo: FRI });
+    await s.radar.tick({ all: true }); // Tuesday 12:00
+    s.advance((11 * 60 + 58) * MIN); // 23:58
+    s.demo.open('klepel', FRI, '19:30');
+    await s.radar.tick({ all: true });
+    expect(openPushes(s.notifier.sent)).toHaveLength(1);
+    s.advance(MIN); // 23:59
+    await s.radar.tick({ all: true });
+    expect(stills(s.notifier)).toHaveLength(1);
+    for (let i = 0; i < 48; i++) {
+      s.advance(10 * MIN); // through the night
+      await s.radar.tick({ all: true });
+    }
+    expect(stills(s.notifier)).toHaveLength(1);
+    s.advance(10 * MIN); // 08:09
+    await s.radar.tick({ all: true });
+    s.advance(MIN);
+    await s.radar.tick({ all: true });
+    expect(stills(s.notifier).map((p) => p.title)).toEqual(['Still open (1/7): Café de Klepel', 'Still open (7/7): Café de Klepel']);
+  });
+
+  it('carries the alarm over a flicker: no restart, no stop', async () => {
+    const s = await pushed();
+    const first = s.store.openSightings(s.w.id)[0]!;
+    expect(await run(s, 1)).toEqual([1]);
+    s.demo.close('klepel', FRI, '19:30');
+    s.advance(MIN / 2);
+    await s.radar.tick({ all: true });
+    s.demo.open('klepel', FRI, '19:30');
+    s.advance(MIN / 2);
+    await s.radar.tick({ all: true });
+    const again = s.store.openSightings(s.w.id)[0]!;
+    expect(again.id).not.toBe(first.id);
+    expect(again).toMatchObject({ notified: LOUD, pushedAt: first.pushedAt, repeats: 1 });
+    // Minutes 2.5 and 3 after the first push: steps 2 and 3, on the first push's clock.
+    expect(await run(s, 1)).toEqual([0.5, 1]);
+    expect(stills(s.notifier).map((p) => p.title.slice(0, 16))).toEqual(['Still open (1/7)', 'Still open (2/7)', 'Still open (3/7)']);
+  });
+
+  it('does not burst on a table pushed before repeats existed', async () => {
+    const s = await pushed();
+    s.store.db.prepare('UPDATE sightings SET pushed_at = NULL, repeats = 0').run();
+    expect(await run(s, 40)).toEqual([]);
+  });
+
+  it('stops the moment the table is taken', async () => {
+    const s = await pushed();
+    expect(await run(s, 1)).toEqual([1]);
+    s.demo.close('klepel', FRI, '19:30');
+    expect(await run(s, 40)).toEqual([]);
+    expect(s.notifier.sent.filter((p) => p.title.startsWith('Gone'))).toHaveLength(1);
+  });
+
+  it('retries a repeat that did not go out', async () => {
+    const s = await pushed();
+    const send = vi.spyOn(s.notifier, 'send').mockResolvedValueOnce(false);
+    s.advance(MIN);
+    await s.radar.tick({ all: true });
+    expect(s.store.openSightings(s.w.id)[0]!.repeats).toBe(0);
+    s.advance(MIN / 2);
+    await s.radar.tick({ all: true });
+    expect(s.store.openSightings(s.w.id)[0]!.repeats).toBe(1);
+    send.mockRestore();
   });
 });

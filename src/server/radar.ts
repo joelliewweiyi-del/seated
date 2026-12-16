@@ -50,6 +50,12 @@ export function pollInterval(openTables: number, failing: boolean, pollSeconds: 
   return Math.max(POLITE_FLOOR_SECONDS, Math.round(pollSeconds * factor)) * 1000;
 }
 
+/**
+ * Repeat alarm for a scarce table on a dated watch the user made (e.g. one dinner on 26 Dec): minutes after the
+ * loud push at which "Still open" goes again, while the table stays open. Open-ended and list watches push once.
+ */
+export const REPEAT_AFTER_MIN = [1, 2, 3, 5, 10, 20, 30] as const;
+
 /** One auto-booking per this window, across all watches: Seated never books a week of dinners in one night. */
 export const AUTOBOOK_WINDOW_MS = 24 * 60 * 60_000;
 
@@ -164,6 +170,15 @@ export class Radar {
 
     for (const b of store.unnotifiedBookings()) await this.sendBookingNotice(b.id);
 
+    // A watch whose last day has passed has nothing left to find: pause it, so it neither reads nor counts as checked.
+    const todayNow = localDate(this.now());
+    for (const w of store.listWatches('watching')) {
+      if (w.dateTo === null || w.dateTo >= todayNow) continue;
+      store.updateWatch(w.id, { status: 'paused' });
+      store.closeAllSightings(w.id, startedAt);
+      store.setWatchCheckedDates(w.id, null);
+    }
+
     const byRestaurant = new Map<string, Watch[]>();
     for (const w of store.listWatches('watching')) {
       byRestaurant.set(w.restaurantId, [...(byRestaurant.get(w.restaurantId) ?? []), w]);
@@ -258,10 +273,10 @@ export class Radar {
         if (criteria(current) !== criteria(watch)) continue;
 
         const wanted = new Set(datesForWatch(current, today, this.o.horizonDays));
-        const { fresh, created, taken, scarce } = this.sync(current, restaurant, platform, today, wanted, checked, found);
+        const { fresh, stillOpen, created, taken, scarce } = this.sync(current, restaurant, platform, today, wanted, checked, found);
         report.newTables += created;
         report.tablesTaken += taken.length;
-        report.bookings += await this.act(current, restaurant, platform, fresh, found, today, scarce);
+        report.bookings += await this.act(current, restaurant, platform, fresh, stillOpen, found, today, scarce);
         // Only tables the user was loudly told about: "the table we told you about is gone, don't bother".
         const told = taken.filter((s) => s.notified === LOUD);
         if (told.length) await this.sendTakenNotice(current, restaurant, told);
@@ -297,12 +312,14 @@ export class Radar {
     wanted: Set<string>,
     checked: Set<string>,
     found: Slot[],
-  ): { fresh: Fresh[]; created: number; taken: Sighting[]; scarce: boolean } {
+  ): { fresh: Fresh[]; stillOpen: Fresh[]; created: number; taken: Sighting[]; scarce: boolean } {
     const { store } = this.o;
     const now = this.now();
     const nowIso = now.toISOString();
     const pending = new Map(found.map((s) => [`${s.date}|${s.time}`, s]));
     const fresh: Fresh[] = [];
+    // Open tables seen again in this read. Only these may repeat: a day that failed to load proves nothing.
+    const stillOpen: Fresh[] = [];
     const taken: Sighting[] = [];
     const event = (kind: 'listed' | 'opened' | 'reopened' | 'taken', date: string, time: string) =>
       store.addEvent({ ...this.blankEvent(nowIso, kind, restaurant.id), watchId: watch.id, partySize: watch.partySize, date, time });
@@ -319,6 +336,7 @@ export class Radar {
         store.touchSighting(s.id, nowIso);
         pending.delete(key);
         if (!s.notified) fresh.push({ sighting: s, slot });
+        else stillOpen.push({ sighting: s, slot });
       } else if (s.date < today || checked.has(s.date) || !wanted.has(s.date)) {
         // Gone, past, or no longer wanted after the user edited the watch.
         store.closeSighting(s.id, nowIso);
@@ -346,12 +364,15 @@ export class Radar {
       // A first read comes first: after a switch of booking system, the old system's loud tables must not make
       // the new ones "loud" (each would later send a "Gone:" push). Seen live on 7 Oct 2026.
       if (firstRead) store.markNotified([sighting.id], QUIET);
-      else if (flicker) store.markNotified([sighting.id], previous.notified === LOUD ? LOUD : QUIET); // covered by the earlier push
-      else fresh.push({ sighting, slot });
+      else if (flicker) {
+        store.markNotified([sighting.id], previous.notified === LOUD ? LOUD : QUIET); // covered by the earlier push
+        // The repeat alarm carries on where it was: a flicker neither restarts it nor stops it.
+        if (previous.notified === LOUD) store.copyRepeatState(sighting.id, previous.pushedAt, previous.repeats);
+      } else fresh.push({ sighting, slot });
     }
     const stillKnown = [...new Set([...known, ...checked])].filter((d) => d >= today && wanted.has(d)).sort();
     store.setWatchCheckedDates(watch.id, stillKnown);
-    return { fresh: fresh.sort((a, b) => byDateTime(a.slot, b.slot)), created, taken, scarce };
+    return { fresh: fresh.sort((a, b) => byDateTime(a.slot, b.slot)), stillOpen, created, taken, scarce };
   }
 
   private blankEvent(at: string, kind: EventKind, restaurantId: string): Omit<RadarEvent, 'id'> {
@@ -375,6 +396,7 @@ ${summarize(taken)}`,
     restaurant: RestaurantRow,
     platform: Platform,
     fresh: Fresh[],
+    stillOpen: Fresh[],
     found: Slot[],
     today: string,
     scarce: boolean,
@@ -411,9 +433,12 @@ ${summarize(taken)}`,
       }
     }
 
-    if (fresh.length === 0) return 0;
     // Quiet hours: no push. The tables stay pending and are pushed when quiet hours end, if they are still open.
     if (this.inQuietHours()) return 0;
+    if (fresh.length === 0) {
+      await this.repeatAlarm(watch, restaurant, stillOpen);
+      return 0;
+    }
     const slots = fresh.map((f) => f.slot);
     // Loud only where a table is scarce. One more table at a restaurant with plenty free is a quiet note.
     const loud = scarce || note !== '';
@@ -426,7 +451,40 @@ ${summarize(taken)}`,
     });
     // Unsent pushes stay pending, so the next check tries again while the table is still open.
     if (sent) store.markNotified(fresh.map((f) => f.sighting.id), loud ? LOUD : QUIET);
+    if (sent && loud) store.markPushed(fresh.map((f) => f.sighting.id), this.now().toISOString());
     return 0;
+  }
+
+  /**
+   * "Still open" again for loudly pushed tables of a dated watch the user made, at REPEAT_AFTER_MIN after the push.
+   * One push per watch per check. A late check (or the end of quiet hours) jumps to the step the time has reached,
+   * so missed steps never come as a burst. Rows pushed before repeats existed (no pushedAt) never repeat.
+   */
+  private async repeatAlarm(watch: Watch, restaurant: RestaurantRow, stillOpen: Fresh[]): Promise<void> {
+    if (watch.source !== null || watch.dateTo === null) return;
+    const now = this.now().getTime();
+    const due = stillOpen.flatMap(({ sighting: s, slot }) => {
+      if (s.notified !== LOUD || s.pushedAt === null || s.repeats >= REPEAT_AFTER_MIN.length) return [];
+      const minutes = (now - Date.parse(s.pushedAt)) / 60_000;
+      if (minutes < REPEAT_AFTER_MIN[s.repeats]!) return [];
+      let step = s.repeats + 1; // the step this repeat completes
+      while (step < REPEAT_AFTER_MIN.length && minutes >= REPEAT_AFTER_MIN[step]!) step++;
+      return [{ sighting: s, slot, step }];
+    });
+    if (due.length === 0) return;
+    due.sort((a, b) => byDateTime(a.slot, b.slot));
+    const step = Math.max(...due.map((d) => d.step));
+    const sent = await this.o.notifier.send({
+      title: `Still open (${step}/${REPEAT_AFTER_MIN.length}): ${restaurant.name}`,
+      body: `${watch.partySize} people\n${summarize(due.map((d) => d.slot))}`,
+      url: due[0]!.sighting.bookingUrl,
+      priority: 'max',
+      tags: ['rotating_light'],
+    });
+    if (!sent) return; // tried again on the next check while the table stays open
+    for (const n of new Set(due.map((d) => d.step))) {
+      this.o.store.markRepeated(due.filter((d) => d.step === n).map((d) => d.sighting.id), n);
+    }
   }
 
   private inQuietHours(): boolean {

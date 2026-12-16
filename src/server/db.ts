@@ -18,9 +18,11 @@ export interface Watch {
   autoBook: boolean;
   status: WatchStatus;
   createdAt: string;
+  /** Who made the watch: null = the user, 'list' = a list on seated.food (myLists.ts). */
+  source: string | null;
 }
 
-export type WatchInput = Omit<Watch, 'id' | 'status' | 'createdAt'>;
+export type WatchInput = Omit<Watch, 'id' | 'status' | 'createdAt' | 'source'>;
 
 export interface Sighting {
   id: number;
@@ -33,6 +35,21 @@ export interface Sighting {
   goneAt: string | null;
   /** 0 = not pushed yet (retried while open), LOUD = pushed with sound, QUIET = pushed quietly or on purpose not at all. */
   notified: number;
+  /** When the loud push for this table went out; null on tables pushed before repeats existed (never repeated). */
+  pushedAt: string | null;
+  /** Repeat pushes sent so far (radar.ts REPEAT_AFTER_MIN). */
+  repeats: number;
+}
+
+/** The census's last read of one restaurant. */
+export interface CensusReadRow {
+  /** Last good read. */
+  readAt: string | null;
+  error: string | null;
+  /** First failed read since the last good one. */
+  errorSince: string | null;
+  /** When the user was told this restaurant keeps failing; null = not yet. */
+  alertedAt: string | null;
 }
 
 export const LOUD = 1;
@@ -252,6 +269,7 @@ const toWatch = (r: Row): Watch => ({
   autoBook: r.auto_book === 1,
   status: r.status as WatchStatus,
   createdAt: r.created_at as string,
+  source: (r.source as string | null) ?? null,
 });
 
 const toSighting = (r: Row): Sighting => ({
@@ -264,6 +282,8 @@ const toSighting = (r: Row): Sighting => ({
   lastSeenAt: r.last_seen_at as string,
   goneAt: (r.gone_at as string | null) ?? null,
   notified: r.notified as number,
+  pushedAt: (r.pushed_at as string | null) ?? null,
+  repeats: (r.repeats as number | null) ?? 0,
 });
 
 const toBooking = (r: Row): Booking => ({
@@ -302,6 +322,10 @@ export class Store {
     // Who made the watch: null = the user, 'list' = a list on seated.food (myLists.ts), which may also remove it.
     this.addColumnIfMissing('watches', 'source', 'TEXT');
     this.addColumnIfMissing('day_states', 'times_at', 'TEXT');
+    this.addColumnIfMissing('census_reads', 'error_since', 'TEXT');
+    this.addColumnIfMissing('census_reads', 'alerted_at', 'TEXT');
+    this.addColumnIfMissing('sightings', 'pushed_at', 'TEXT');
+    this.addColumnIfMissing('sightings', 'repeats', 'INTEGER NOT NULL DEFAULT 0');
   }
 
   // ── restaurants ──────────────────────────────────────────────────────────
@@ -516,6 +540,22 @@ export class Store {
     for (const id of ids) stmt.run(level, id);
   }
 
+  /** The loud push went out: the repeat alarm counts from here. */
+  markPushed(ids: number[], at: string): void {
+    const stmt = this.db.prepare('UPDATE sightings SET pushed_at = ?, repeats = 0 WHERE id = ?');
+    for (const id of ids) stmt.run(at, id);
+  }
+
+  markRepeated(ids: number[], repeats: number): void {
+    const stmt = this.db.prepare('UPDATE sightings SET repeats = ? WHERE id = ?');
+    for (const id of ids) stmt.run(repeats, id);
+  }
+
+  /** A flicker reopen carries on the alarm of the table it replaces. */
+  copyRepeatState(id: number, pushedAt: string | null, repeats: number): void {
+    this.db.prepare('UPDATE sightings SET pushed_at = ?, repeats = ? WHERE id = ?').run(pushedAt, repeats, id);
+  }
+
   recentSightings(limit: number): Sighting[] {
     return this.db.prepare('SELECT * FROM sightings ORDER BY id DESC LIMIT ?').all(limit).map(toSighting);
   }
@@ -556,28 +596,48 @@ export class Store {
     this.db.prepare('DELETE FROM day_states WHERE date < ?').run(date);
   }
 
-  /** A failed read keeps the last read time and the days already known, like the radar keeps open tables on errors. */
+  /**
+   * A failed read keeps the last read time and the days already known, like the radar keeps open tables on errors.
+   * It also keeps when the failing started and whether the user was told; a good read clears both.
+   */
   markCensusRead(restaurantId: string, at: string, error: string | null): void {
     if (error) {
       this.db
         .prepare(
-          `INSERT INTO census_reads (restaurant_id, error, error_at) VALUES (?, ?, ?)
-           ON CONFLICT(restaurant_id) DO UPDATE SET error = excluded.error, error_at = excluded.error_at`,
+          `INSERT INTO census_reads (restaurant_id, error, error_at, error_since) VALUES (?, ?, ?, ?)
+           ON CONFLICT(restaurant_id) DO UPDATE SET error = excluded.error, error_at = excluded.error_at,
+             error_since = COALESCE(census_reads.error_since, excluded.error_since)`,
         )
-        .run(restaurantId, error, at);
+        .run(restaurantId, error, at, at);
     } else {
       this.db
         .prepare(
           `INSERT INTO census_reads (restaurant_id, read_at) VALUES (?, ?)
-           ON CONFLICT(restaurant_id) DO UPDATE SET read_at = excluded.read_at, error = NULL, error_at = NULL`,
+           ON CONFLICT(restaurant_id) DO UPDATE SET read_at = excluded.read_at, error = NULL, error_at = NULL,
+             error_since = NULL, alerted_at = NULL`,
         )
         .run(restaurantId, at);
     }
   }
 
-  censusReads(): Map<string, { readAt: string | null; error: string | null }> {
+  markCensusAlerted(restaurantIds: string[], at: string): void {
+    const stmt = this.db.prepare('UPDATE census_reads SET alerted_at = ? WHERE restaurant_id = ?');
+    for (const id of restaurantIds) stmt.run(at, id);
+  }
+
+  censusReads(): Map<string, CensusReadRow> {
     const rows = this.db.prepare('SELECT * FROM census_reads').all() as Row[];
-    return new Map(rows.map((r) => [r.restaurant_id as string, { readAt: (r.read_at as string | null) ?? null, error: (r.error as string | null) ?? null }]));
+    return new Map(
+      rows.map((r) => [
+        r.restaurant_id as string,
+        {
+          readAt: (r.read_at as string | null) ?? null,
+          error: (r.error as string | null) ?? null,
+          errorSince: (r.error_since as string | null) ?? null,
+          alertedAt: (r.alerted_at as string | null) ?? null,
+        },
+      ]),
+    );
   }
 
   // ── activity log ─────────────────────────────────────────────────────────

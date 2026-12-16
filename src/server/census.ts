@@ -4,6 +4,7 @@
 // (Joel, 24 Nov 2026: "i want the tables / time slots to show for every restaurant"). The radar stays the fast path for watched tables.
 import type { DayStateRow, RestaurantRow, Store } from './db.js';
 import type { Platform } from './platforms/types.js';
+import type { Notifier } from './notify.js';
 import { addDays, localDate } from './time.js';
 
 export const CENSUS_PARTY = 2;
@@ -32,6 +33,10 @@ export const TIMES_DAYS = 3;
  */
 export const TIMES_FAR_PER_PASS = 8;
 const READ_TIMEOUT_MS = 45_000;
+/** A restaurant the census could not read for this long gets one push: its booking system has likely moved. */
+export const CENSUS_ALERT_MS = 24 * 3600_000;
+/** Restaurants named in one alert push; the rest are counted. */
+const ALERT_LIST_MAX = 10;
 
 export interface CensusOptions {
   store: Store;
@@ -41,6 +46,8 @@ export interface CensusOptions {
   city?: string;
   now?: () => Date;
   log?: (line: string) => void;
+  /** Tells the user once when a restaurant has failed for CENSUS_ALERT_MS. No notifier, no alert. */
+  notifier?: Notifier;
 }
 
 export interface CensusResult {
@@ -127,5 +134,31 @@ export async function runCensus(o: CensusOptions): Promise<CensusResult> {
   }
   o.store.forgetDayStatesBefore(today);
   o.log?.(`[census] ${targets.length} restaurants read for the map, ${failed} failed`);
+  if (o.notifier) await alertFailing(o, targets, now());
   return { restaurants: targets.length, failed };
+}
+
+/**
+ * One low push for every restaurant that has failed for 24 hours and was not yet named. Marked told only when the
+ * push went out, so a failed push is tried again on the next pass. A good read resets it for the next outage.
+ */
+async function alertFailing(o: CensusOptions, targets: RestaurantRow[], at: Date): Promise<void> {
+  const reads = o.store.censusReads();
+  const failing = targets.flatMap((r) => {
+    const c = reads.get(r.id);
+    const since = c?.readAt ?? c?.errorSince;
+    if (!c || c.error === null || c.alertedAt !== null || !since) return [];
+    return at.getTime() - Date.parse(since) >= CENSUS_ALERT_MS ? [{ r, error: c.error }] : [];
+  });
+  if (failing.length === 0) return;
+  const n = failing.length;
+  const lines = failing.slice(0, ALERT_LIST_MAX).map((f) => `${f.r.name}: ${f.error}`);
+  if (n > ALERT_LIST_MAX) lines.push(`+${n - ALERT_LIST_MAX} more`);
+  const sent = await o.notifier!.send({
+    title: `Map census failing: ${n === 1 ? failing[0]!.r.name : `${n} restaurants`}`,
+    body: `No good read for 24 hours, so the map shows them as unknown.\n${lines.join('\n')}\nCheck where Reserve goes on their website.`,
+    priority: 'low',
+    tags: ['warning'],
+  });
+  if (sent) o.store.markCensusAlerted(failing.map((f) => f.r.id), at.toISOString());
 }

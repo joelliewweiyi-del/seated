@@ -36,7 +36,7 @@ function app({ localOnly = false, real = false, pollSeconds = 120 } = {}) {
       headers: { 'Content-Type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  return { store, call, demo, radar };
+  return { store, call, demo, radar, notifier };
 }
 
 const valid = {
@@ -300,5 +300,49 @@ describe('"I got it"', () => {
     expect((await call('POST', '/watches/1/got-it', slot)).status).toBe(409);
     expect(store.listBookings(10).map((b) => b.source)).toEqual(['you']);
     expect(store.getWatch(1)!.status).toBe('booked'); // stops the watch, like any booking
+  });
+});
+
+describe('watches past their last day', () => {
+  it('refuses to resume a watch whose end date has passed, and says what to change', async () => {
+    const { store, call } = app();
+    const today = localDate(new Date());
+    const w = store.createWatch({ ...valid, dateFrom: addDays(today, -3), dateTo: addDays(today, -1) }, new Date().toISOString());
+    store.updateWatch(w.id, { status: 'paused' });
+    const res = await call('PATCH', `/watches/${w.id}`, { status: 'watching' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe(
+      `This watch ended on ${addDays(today, -1)}. Change its dates before resuming it.`,
+    );
+    expect(store.getWatch(w.id)!.status).toBe('paused');
+    // New dates in the same request: fine.
+    const ok = await call('PATCH', `/watches/${w.id}`, { status: 'watching', dateFrom: today, dateTo: today });
+    expect(ok.status).toBe(200);
+    expect(store.getWatch(w.id)!.status).toBe('watching');
+  });
+});
+
+describe('repeat alarm and "I got it"', () => {
+  afterEach(() => vi.useRealTimers());
+  it('stops repeating the moment the user says they got the table', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-06T10:00:00Z')); // Tuesday 12:00 in Amsterdam
+    const { call, demo, radar, notifier } = app();
+    const stills = () => notifier.sent.filter((n) => n.title.startsWith('Still open'));
+    const friday = '2026-10-09';
+    const w = (await (await call('POST', '/watches', { ...valid, dateFrom: friday, dateTo: friday })).json()) as { id: number };
+    await radar.tick({ all: true }); // first read
+    demo.open('klepel', friday, '19:30');
+    await radar.tick({ all: true }); // loud push
+    vi.setSystemTime(Date.now() + 60_000);
+    await radar.tick({ all: true });
+    expect(stills()).toHaveLength(1);
+
+    expect((await call('POST', `/watches/${w.id}/got-it`, { date: friday, time: '19:30' })).status).toBe(200);
+    for (let i = 0; i < 40; i++) {
+      vi.setSystemTime(Date.now() + 60_000);
+      await radar.tick({ all: true });
+    }
+    expect(stills()).toHaveLength(1);
   });
 });

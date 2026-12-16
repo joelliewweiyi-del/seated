@@ -172,7 +172,7 @@ async function census(): Promise<void> {
   if (censusRunning) return;
   censusRunning = true;
   try {
-    await runCensus({ store, platforms, optOut, log: (l) => console.log(l) });
+    await runCensus({ store, platforms, optOut, notifier, log: (l) => console.log(l) });
     mapCache = null;
     exportMap();
     await uploadMap();

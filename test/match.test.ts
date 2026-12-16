@@ -15,6 +15,7 @@ const watch = (over: Partial<Watch> = {}): Watch => ({
   autoBook: false,
   status: 'watching',
   createdAt: '',
+  source: null,
   ...over,
 });
 
