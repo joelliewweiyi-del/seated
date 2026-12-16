@@ -50,6 +50,20 @@ describe('the AI search', () => {
     }
   });
 
+  it('never cites a source the research rules forbid (Google Maps, Instagram, TheFork, Tripadvisor, guide.michelin.com)', () => {
+    // Only map-extras.json: map-guides.json links MICHELIN as a lens on purpose.
+    const { restaurants } = JSON.parse(readFileSync('data/map-extras.json', 'utf8')) as { restaurants: Record<string, { sources: string[] }> };
+    const banned = /(^|\.)(instagram\.com|thefork\.[a-z.]+|tripadvisor\.[a-z.]+|guide\.michelin\.com)$|^maps\.google\.|^goo\.gl\/maps|^maps\.app\.goo\.gl|^(www\.)?google\.[a-z.]+\/maps/;
+    const bad = Object.entries(restaurants).flatMap(([id, x]) =>
+      x.sources.filter((u) => {
+        const { hostname, pathname } = new URL(u);
+        return banned.test(hostname) || banned.test(hostname + pathname);
+      }).map((u) => `${id}: ${u}`),
+    );
+    expect(bad).toEqual([]);
+    expect(banned.test('guide.michelin.com') && banned.test('www.google.com/maps/place/x') && banned.test('www.thefork.nl') && !banned.test('www.bartsboekje.com')).toBe(true);
+  });
+
   it('asks one yes/no question per restaurant, in groups small enough for Jev (32k tokens per question)', () => {
     const list = Array.from({ length: GROUP * 2 + 5 }, (_, i) => r(`r${i}`));
     const reqs = requests('natural wine', list, facts);

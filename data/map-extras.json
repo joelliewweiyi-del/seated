@@ -149,12 +149,10 @@
    "vibe": [
     "seafood",
     "a la carte",
-    "oysters",
     "classic cuisine"
    ],
    "sources": [
     "https://www.bistrodelamer.com/",
-    "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/bistro-de-la-mer",
     "https://www.bistrodelamer.com/bistrodelamer"
    ],
    "note": "Full hours stated (lunch 12:00-14:30 and dinner 17:30-22:00 Mo-Su), no breakfast or brunch. No prices or vibe text. Price (16 Dec 2026, cheapest to dearest starter + main + dessert): voorgerechten 23-48, hoofdgerechten 36-88, desserts 15-23."
@@ -261,12 +259,10 @@
    "vibe": [
     "wine",
     "panoramic city view",
-    "one Michelin star",
-    "5-7 course tasting menu"
+    "tasting menu"
    ],
    "sources": [
     "https://restaurantbougainville.com/",
-    "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/bougainville",
     "https://restaurantbougainville.com/menu",
     "https://www.restaurantbougainville.com/menu"
    ],
@@ -1166,7 +1162,6 @@
    "sources": [
     "https://www.212.amsterdam/restaurant-212",
     "https://elizabethonfood.com/content/1653/2/index.html",
-    "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/restaurant-212",
     "https://d40d7607-b30d-43e8-b7bf-7e0391e3aa63.filesusr.com/ugd/0d6402_202fc0df973f4e96b8d43c816c128ed4.pdf"
    ],
    "note": "Lunch Wed-Sat 12:00-13:30, dinner Tu-Sat 18:30-21:00. No brunch or breakfast listed. No menu prices read. Price (16 Dec 2026, set menus): 3 courses of choice 258, 4 courses 328, chef's menu 268."
@@ -1449,13 +1444,11 @@
    "level": null,
    "vibe": [
     "Mediterranean",
-    "modern",
     "open kitchen",
     "casual"
    ],
    "sources": [
     "https://www.toetamsterdam.nl",
-    "https://guide.michelin.com/be/nl/noord-holland/amsterdam/restaurant/toet-amsterdam",
     "https://www.bartsboekje.com/en/restaurant-toet-amsterdam/",
     "https://www.toetamsterdam.nl/wp-content/uploads/2026/12/Toet-menu-NL-december-2026.pdf"
    ],
@@ -1490,12 +1483,10 @@
    "vibe": [
     "modern French bistro",
     "open kitchen",
-    "Michelin Plate",
     "neighbourhood bistro"
    ],
    "sources": [
     "https://troefamsterdam.nl",
-    "https://guide.michelin.com/en/noord-holland/amsterdam/restaurant/troef",
     "https://joinpearl.co/restaurants/troef-amsterdam-restaurant",
     "https://troefamsterdam.nl/wp-content/uploads/2026/11/TROEF_Menukaart_A4_ENGELS-20-nov_page-0001.jpg"
    ],

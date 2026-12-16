@@ -1131,8 +1131,8 @@
   {
     "id": "gitane",
     "name": "Gitane",
-    "platform": "formitable",
-    "platformUid": "86db0b51",
+    "platform": "tebi",
+    "platformUid": "971449_04688889b92d9ee80d106f901158945e4978131c93050fd6bba5cb08776102f6",
     "website": "https://www.restaurantgitane.nl/",
     "city": "Amsterdam",
     "address": null,
@@ -1672,8 +1672,8 @@
   {
     "id": "meneer-de-wit-heeft-honger",
     "name": "Meneer de Wit Heeft Honger",
-    "platform": "formitable",
-    "platformUid": "61c4eeae",
+    "platform": "other",
+    "platformUid": null,
     "website": "http://www.meneerdewitheefthonger.nl",
     "city": "Amsterdam",
     "address": "Witte de Withstraat 10, 1057 XV Amsterdam"
@@ -2083,8 +2083,8 @@
   {
     "id": "restobar-massalia",
     "name": "Restobar Massalia",
-    "platform": "zenchef",
-    "platformUid": "387672",
+    "platform": "tebi",
+    "platformUid": "756053_66bb72f5830d2e7724f253b74186f1aade13a287d84d9e5d06dabeb9bbb660c8",
     "website": "https://www.restobarmassalia.nl/",
     "city": "Amsterdam",
     "address": null,
