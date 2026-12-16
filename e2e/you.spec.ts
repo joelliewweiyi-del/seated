@@ -96,6 +96,8 @@ test('a first visit: choose your character, and your list starts as its picks; a
   await expect(page.locator('.chip.lens svg')).toBeVisible();
   await expect(page).toHaveURL(/[?&]lens=mine(&|$)/);
   await expect.poll(() => listed(page)).toBe(12);
+  // The signs step out over 420 ms (MapView.reveal): the shot waits for them to stand.
+  await expect.poll(() => page.evaluate(() => !(window as unknown as { seatedMap: { revealing: unknown } }).seatedMap.revealing)).toBe(true);
   await shot(page, '12c-my-list-on-the-map');
 
   // It goes on: one tap on any card adds the place, and the list on the map follows.
@@ -344,5 +346,67 @@ test('on a phone the welcome and the character builder fit the screen, and the p
   expect(await wide()).toBeLessThanOrEqual(390);
   expect(await tall()).toEqual([]);
   await shot(page, '18-phone-character');
+  await page.context().close();
+});
+
+// Bundle A (16 Dec 2026): after "Show my list on the map" the list's signs step out one after another (a canvas reveal,
+// so the launch film's clock drives it too); the camera move starts at once, and every sign can be tapped from the
+// first frame. The funnel is counted without cookies and never with what was typed.
+test('show my list: the map moves at once, the signs step out and stay tappable; the funnel counts no typed words', async ({ browser }) => {
+  const page = await visitor(browser);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // index.html loads Vercel Web Analytics on seated.food only; here a stand-in records what would be sent.
+  await page.addInitScript(() => {
+    const w = window as unknown as { va: (...a: unknown[]) => void; __va: unknown[][] };
+    w.__va = [];
+    w.va = (...a) => w.__va.push(a);
+  });
+  const sent = () => page.evaluate(() => (window as unknown as { __va: Array<[string, { name: string; data?: Record<string, unknown> }]> }).__va.map((a) => a[1]));
+  await page.goto('/map/');
+  await expect.poll(async () => (await sent()).map((e) => e.name)).toContain('land');
+  expect((await sent()).find((e) => e.name === 'land')?.data).toEqual({ lens: 'all' });
+
+  await welcome(page).getByRole('button', { name: 'Fashion', exact: true }).click();
+  await welcome(page).locator('.choice', { hasText: 'Fashion Baddie' }).click();
+  await page.evaluate(() => ((window as unknown as { seatedMap: { target: unknown } }).seatedMap.target = null));
+  await welcome(page).getByRole('button', { name: 'Show my list on the map' }).click();
+  // Straight away: a camera target (scripts/map-film.mjs needs it within 6 frames) and a reveal under way.
+  const state = () =>
+    page.evaluate(() => {
+      const v = (window as unknown as { seatedMap: { target: unknown; revealing: unknown; hits: Array<{ id: string }> } }).seatedMap;
+      return { target: !!v.target, revealing: !!v.revealing, hits: v.hits.map((h) => h.id) };
+    });
+  const first = await state();
+  expect(first.target).toBe(true);
+  expect(first.revealing).toBe(true);
+  await expect(welcome(page)).toHaveCount(0);
+  const done = (await sent()).find((e) => e.name === 'welcome_done');
+  expect(done?.data?.count).toBe(11);
+  expect((await sent()).some((e) => e.name === 'welcome_skip')).toBe(false);
+
+  // A second on, the reveal is over and the list's signs are on the map to tap.
+  await page.waitForTimeout(1000);
+  const ids: string[] = await page.evaluate(() => JSON.parse(localStorage.getItem('seated.map.saved')!).ids);
+  const after = await state();
+  expect(after.revealing).toBe(false);
+  expect(after.hits.filter((id) => ids.includes(id)).length).toBeGreaterThan(0);
+
+  // A search picked from the answers, a card, Book: counted with the status, never with the words typed.
+  await page.getByLabel('Find a restaurant').fill('Bacalar');
+  await page.locator('.hits .row', { hasText: 'Bacalar' }).first().click();
+  await expect(page.locator('.card h2')).toHaveText('Bacalar');
+  const book = page.locator('.card a:visible', { hasText: /^(Book|Booking page)/ }).first();
+  await book.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault())); // no request to a real booking page
+  await book.click();
+  await expect.poll(async () => (await sent()).map((e) => e.name)).toEqual(expect.arrayContaining(['search', 'card_open', 'book_tap']));
+  const events = await sent();
+  expect(events.find((e) => e.name === 'search' && e.data?.mode === 'pick')?.data?.hits).toBeGreaterThan(0);
+  expect(events.find((e) => e.name === 'card_open')?.data).toEqual({ status: expect.any(String), platform: expect.any(String) });
+  for (const e of events) {
+    expect(Object.keys(e.data ?? {}).length).toBeLessThanOrEqual(2);
+    expect(JSON.stringify(e).toLowerCase()).not.toContain('bacalar');
+  }
+  expect(errors).toEqual([]);
   await page.context().close();
 });

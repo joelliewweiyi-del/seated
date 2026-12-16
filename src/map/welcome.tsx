@@ -10,6 +10,7 @@ import { MyList } from './mylist';
 import { PROFILES, SCENES, suggest } from './taste';
 import type { Account } from './api';
 import type { You } from './you';
+import { track } from './track';
 
 export type WelcomeStep = 'scene' | `scene:${string}` | 'list' | 'character' | 'key' | 'restore';
 
@@ -57,6 +58,17 @@ export function Welcome({ you, start, list, onLens, onClose }: WelcomeProps) {
     onClose();
   };
   const scene = step.startsWith('scene:') ? step.slice(6) : null;
+  // Funnel count: leaving any way but "Show my list on the map" (Skip, Close, Escape, a click outside) is a skip, with
+  // the step it was left on. Counted when the welcome goes, so every way out is covered.
+  const shown = useRef(false);
+  const at = useRef(step);
+  at.current = step;
+  useEffect(
+    () => () => {
+      if (!shown.current) track('welcome_skip', { step: at.current.startsWith('scene:') ? 'characters' : at.current });
+    },
+    [],
+  );
   return (
     <div className="scrim welcome-scrim" onClick={close}>
       <div ref={ref} tabIndex={-1} className="px dialog welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" onClick={(e) => e.stopPropagation()}>
@@ -82,7 +94,11 @@ export function Welcome({ you, start, list, onLens, onClose }: WelcomeProps) {
             seed={seed}
             statusOf={list.statusOf}
             onIds={list.onIds}
-            onShow={() => onLens('mine')}
+            onShow={() => {
+              shown.current = true;
+              track('welcome_done', { count: list.ids.length });
+              onLens('mine');
+            }}
           />
         )}
         {step === 'character' && <Character you={you} onDone={(made) => (made ? setStep('key') : close())} />}

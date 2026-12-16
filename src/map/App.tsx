@@ -11,6 +11,7 @@ import { profileById } from './taste';
 import { picksFor, Trouble, Welcome, YouPanel, type WelcomeStep } from './welcome';
 import { useYou, type You } from './you';
 import { OUR_ART, World } from './world';
+import { track } from './track';
 
 const CONTACT = (import.meta.env.VITE_MAP_CONTACT as string | undefined) ?? '';
 const REFRESH_MS = 3 * 60_000;
@@ -273,6 +274,7 @@ export function App() {
         rank: STATUS_RANK[s] + (p.r.hot ?? 0) * 20 + (p.r.michelin ? 15 : 0) + (lens && inLens(lens, p.r) ? 400 : 0),
         // A search looks at every restaurant, whatever list is on (Joel, 25 Nov 2026: "she wanted everything to be searched").
         dim: (filters.open && s !== 'open') || !match || (!q && !inLens(lens, p.r)),
+        open: s === 'open',
         pin: !q && !inLens(lens, p.r),
       });
     }
@@ -447,7 +449,34 @@ export function App() {
     const mean = (v: number[]) => v.reduce((t, x) => t + x, 0) / v.length;
     const c = centred(view, mean(group.map((p) => p.x)), mean(group.map((p) => p.y)), 0.25, sheet);
     view.flyTo(c.x, c.y, c.z);
+    view.reveal(lens.ids);
   }, [lens, placed]);
+
+  // Funnel counts (track.ts): a visit, a card opened, a search settled. Never the words typed.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (!data || landed.current) return;
+    landed.current = true;
+    track('land', { lens: lensId ?? 'all' });
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const carded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selected) {
+      carded.current = null;
+      return;
+    }
+    const r = placed.find((p) => p.r.id === selected)?.r;
+    if (!r || carded.current === selected) return;
+    carded.current = selected;
+    track('card_open', { status: statusOfR(r), platform: r.platform });
+  }, [selected, placed, statusOfR]);
+  const searched = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ai || ai.busy || !ai.ids || searched.current === ai.q) return;
+    searched.current = ai.q;
+    const asked = query.trim().toLowerCase();
+    track('search', { mode: 'ai', hits: placed.filter((p) => matches(p.r, asked) || ai.ids!.has(p.r.id)).length });
+  }, [ai]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Open the restaurant from the link once everything is in place.
   const opened = useRef(false);
@@ -598,7 +627,10 @@ export function App() {
               data={data}
               day={day}
               favs={favs}
-              onPick={focus}
+              onPick={(id) => {
+                track('search', { mode: 'pick', hits: hits?.length ?? 0 });
+                focus(id);
+              }}
               lens={lens}
               look={you.account ? cleanLook(you.account.avatar) : (you.profile?.look ?? null)}
               onLists={() => setDialog('lists')}
@@ -1527,7 +1559,7 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
         {((book && !walkIn(r)) || r.phone) && (
           <div className="mini-actions">
             {book && !walkIn(r) && (
-              <a className={`btn book${status === 'open' ? ' primary' : ''}`} href={book} target="_blank" rel="noopener">
+              <a className={`btn book${status === 'open' ? ' primary' : ''}`} href={book} target="_blank" rel="noopener" onClick={() => track('book_tap', { status, platform: r.platform })}>
                 <span>
                   {status === 'open' ? `Book${pick ? ` ${pick}` : ''}` : 'Booking page'} on {r.readable ? r.platform : 'their site'}
                 </span>
@@ -1536,7 +1568,7 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
               </a>
             )}
             {r.phone && (
-              <a className="btn call" href={`tel:${r.phone}`} aria-label={`Call ${r.name}: ${phoneWords(r.phone)}`}>
+              <a className="btn call" href={`tel:${r.phone}`} aria-label={`Call ${r.name}: ${phoneWords(r.phone)}`} onClick={() => track('call_tap', { status })}>
                 Call
               </a>
             )}
@@ -1666,13 +1698,13 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
           )}
           <div className={`actions${r.phone ? ' has-call' : ''}`}>
             {book && !walkIn(r) && (
-              <a className={`btn${status === 'open' ? ' primary' : ''}`} href={book} target="_blank" rel="noopener">
+              <a className={`btn${status === 'open' ? ' primary' : ''}`} href={book} target="_blank" rel="noopener" onClick={() => track('book_tap', { status, platform: r.platform })}>
                 {status === 'open' ? `Book${pick ? ` ${pick}` : ''}` : 'Booking page'} on {r.readable ? r.platform : 'their site'}
               </a>
             )}
             {/* The number is written out: on a computer you read it and dial on your phone. */}
             {r.phone && (
-              <a className="btn call" href={`tel:${r.phone}`}>
+              <a className="btn call" href={`tel:${r.phone}`} onClick={() => track('call_tap', { status })}>
                 <span>Call</span>
                 <small>{phoneWords(r.phone)}</small>
               </a>
@@ -1802,7 +1834,7 @@ function Dialog({ kind, onKind, onClose }: { kind: 'about' | 'restaurants'; onKi
               when the window is clear we guess the day it opens.
             </p>
             <h3>Booking</h3>
-            <p>You always book on the restaurant's own page. We never hold, sell or book tables. This page sets no cookies; it counts visits without them (Vercel Web Analytics).</p>
+            <p>You always book on the restaurant's own page. We never hold, sell or book tables. This page sets no cookies; it counts visits and taps without them (Vercel Web Analytics).</p>
             <h3>Your character</h3>
             <p>
               The character you choose stays on this device. If you make a character with a name, we keep its name, its look, your choice and

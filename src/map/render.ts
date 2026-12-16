@@ -19,16 +19,28 @@ export interface Marker {
   /** MICHELIN: '1' to '3' stars, or 'bib'. Drawn as its own red mark, on the sign and on the pin. */
   michelin?: string | null;
   dim: boolean;
+  /** Free tables on the day: the sign stands out (warm board, green stripe); the rest recede. Not `dim`, which is the lens. */
+  open: boolean;
   /** Outside the lens: a dot only, never a name, unless selected or hovered (Joel, 24 Nov 2026: "too much going on"). */
   pin?: boolean;
 }
 
 const MICHELIN_RED = '#b8322a';
-/** Text on a dimmed sign: dark enough for 4.5:1 on its board (#f1eee8), still lighter than the ink. */
 /** Pins whose boxes come closer than this (screen pixels) merge into one numbered pin; its hit id starts with CLUSTER. */
 const CLUSTER_GAP = 2;
 const CLUSTER = 'cluster:';
+/** Sign colours, three tiers (test/mapHierarchy.test.ts keeps every text pair at 4.5:1 or more). */
+export const INK = '#2b2733';
+/** Free tables: a warm bright board with a green stripe, so it reads first. */
+export const OPEN_BOARD = '#fff7e0';
+/** Not free (full, closed, unknown) but in the lens: a quieter cool board and softer ink. */
+export const OTHER_BOARD = '#f7f5f2';
+export const OTHER_INK = '#3c3747';
+/** Outside the lens or filter. Text dark enough for 4.5:1 on its board (#8b8794 was 3.0:1), still lighter than the ink. */
+export const DIM_BOARD = '#f1eee8';
 export const DIM_INK = '#625d6b';
+/** A reveal: each sign fades in and rises over this many ms, at its own delay inside the reveal. */
+const REVEAL_SIGN_MS = 140;
 const michelinMark = (m: Pick<Marker, 'michelin'>) => (!m.michelin ? null : m.michelin === 'bib' ? 'Bib' : '★'.repeat(Number(m.michelin)));
 
 /** Crisp zooms: at each one the chosen image level is shown at a whole multiple of its pixels. */
@@ -351,6 +363,8 @@ export class MapView {
   /** The bob offsets last drawn (see loop). */
   private motion = '';
   private last = performance.now();
+  /** Signs that cascade in after a lens is chosen (reveal); each id has a delay share 0..1 of the window. */
+  private revealing: { start: number; duration: number; order: Map<string, number> } | null = null;
   selected: string | null = null;
   hovered: string | null = null;
   onSelect: (id: string | null) => void = () => {};
@@ -448,6 +462,25 @@ export class MapView {
     this.dirty = true;
   }
 
+  /** The signs of a lens step out one after another, west to east (still when motion is reduced). Hits stay live. */
+  reveal(ids: Iterable<string>, durationMs = 420): void {
+    if (this.reducedMotion) return;
+    const at = new Map(this.markers.map((m) => [m.id, m.ax]));
+    const list = [...new Set(ids)].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0) || a.localeCompare(b));
+    const order = new Map(list.map((id, i) => [id, list.length > 1 ? i / (list.length - 1) : 0]));
+    this.revealing = { start: performance.now(), duration: durationMs, order };
+    this.dirty = true;
+  }
+
+  /** How far a sign is into its reveal, 0..1 (1: not revealing). */
+  private revealed(id: string, now: number): number {
+    const r = this.revealing;
+    const slot = r?.order.get(id);
+    if (!r || slot === undefined) return 1;
+    const delay = slot * Math.max(0, r.duration - REVEAL_SIGN_MS);
+    return Math.max(0, Math.min(1, (now - r.start - delay) / REVEAL_SIGN_MS));
+  }
+
   zoomBy(steps: number, at?: { x: number; y: number }): void {
     const base = this.target?.z ?? this.cam.z;
     let i = ZOOMS.findIndex((z) => z >= base - 1e-6);
@@ -512,7 +545,13 @@ export class MapView {
     }
     // The selected sign and you bob in whole pixels: draw again only when one of them moves a pixel (about 10 times a
     // second, not 60: a phone redrew the whole city every frame with a card open; Joel, 19 Nov 2026: laggy).
-    const motion = this.reducedMotion ? '' : `${this.selected ? bobAt(now) : ''}|${this.you ? `${ringAt(now)},${liftAt(now)}` : ''}`;
+    // A reveal draws in 33 ms steps until it ends, then once more at rest.
+    if (this.revealing && now >= this.revealing.start + this.revealing.duration) {
+      this.revealing = null;
+      this.dirty = true;
+    }
+    const step = this.revealing ? Math.floor((now - this.revealing.start) / 33) : '';
+    const motion = this.reducedMotion ? '' : `${this.selected ? bobAt(now) : ''}|${this.you ? `${ringAt(now)},${liftAt(now)}` : ''}|${step}`;
     if (this.dirty || moving || motion !== this.motion) this.draw(now);
     this.motion = motion;
     this.dirty = false;
@@ -896,12 +935,24 @@ export class MapView {
 
   /** `right`: the screen x a pin's MICHELIN tag must stay left of (the screen edge or a panel). */
   private drawSign(ctx: CanvasRenderingContext2D, m: Marker, x: number, y: number, full: boolean, now: number, right: number): void {
+    // In a reveal the sign fades in and rises into place in whole pixels; its hit box is there from the first frame.
+    const p = this.revealed(m.id, now);
+    if (p >= 1) return this.paintSign(ctx, m, x, y, full, now, right);
+    ctx.globalAlpha = 0.15 + 0.85 * p;
+    try {
+      this.paintSign(ctx, m, x, y + Math.round((1 - p) * 6), full, now, right);
+    } finally {
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  private paintSign(ctx: CanvasRenderingContext2D, m: Marker, x: number, y: number, full: boolean, now: number, right: number): void {
     const sel = m.id === this.selected;
     const hov = m.id === this.hovered;
-    const ink = '#2b2733';
+    const ink = INK;
     if (!full) {
-      // A small pin: a coloured stud on a post.
-      const r = sel || hov ? 6 : 5;
+      // A small pin: a coloured stud on a post. A pin with no free table is one pixel smaller; its hit box is not.
+      const r = sel || hov ? 6 : m.open ? 5 : 4;
       ctx.fillStyle = ink;
       ctx.fillRect(x - 1, y - 8, 2, 8);
       pxCircle(ctx, x, y - 10, r + 1, ink);
@@ -933,10 +984,15 @@ export class MapView {
     ctx.fillStyle = '#2b273340';
     ctx.fillRect(left + 2, top + 3, w, h);
     // Board with notched corners.
-    pxBox(ctx, left, top, w, h, ink, m.dim ? '#f1eee8' : '#fffaf0');
+    pxBox(ctx, left, top, w, h, ink, m.dim ? DIM_BOARD : m.open ? OPEN_BOARD : OTHER_BOARD);
+    // Free tables: a 2 px green stripe along the inside of the board's top edge.
+    if (m.open && !m.dim) {
+      ctx.fillStyle = m.colour;
+      ctx.fillRect(left + 2, top + 2, w - 4, 2);
+    }
     // Status stud, name, badge.
     pxCircle(ctx, left + 10, top + h / 2, 4, m.dim ? '#d9d5df' : m.colour);
-    ctx.fillStyle = m.dim ? DIM_INK : ink; // 4.5:1 or more on the dimmed board (#8b8794 was 3.0:1)
+    ctx.fillStyle = m.dim ? DIM_INK : m.open ? ink : OTHER_INK;
     ctx.font = '600 13px "Pixelify Sans", ui-monospace, monospace';
     ctx.textBaseline = 'middle';
     ctx.fillText(name, left + 18, top + h / 2 + 1);
