@@ -320,6 +320,26 @@ describe('watches past their last day', () => {
     expect(ok.status).toBe(200);
     expect(store.getWatch(w.id)!.status).toBe('watching');
   });
+
+  it('ends a watch on the Amsterdam calendar: Friday can be resumed until 00:00 Amsterdam time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const { store, call } = app();
+      const friday = '2026-10-09';
+      vi.setSystemTime(new Date('2026-10-09T21:30:00Z')); // Fri 23:30 in Amsterdam
+      const w = store.createWatch({ ...valid, dateFrom: friday, dateTo: friday }, new Date().toISOString());
+      store.updateWatch(w.id, { status: 'paused' });
+      expect((await call('PATCH', `/watches/${w.id}`, { status: 'watching' })).status).toBe(200);
+      store.updateWatch(w.id, { status: 'paused' });
+      vi.setSystemTime(new Date('2026-10-09T22:30:00Z')); // Sat 00:30 in Amsterdam, still Friday in UTC
+      expect((await call('PATCH', `/watches/${w.id}`, { status: 'watching' })).status).toBe(400);
+      // Editing anything else on the paused, ended watch is still fine.
+      expect((await call('PATCH', `/watches/${w.id}`, { partySize: 3 })).status).toBe(200);
+      expect(store.getWatch(w.id)!).toMatchObject({ status: 'paused', partySize: 3 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('repeat alarm and "I got it"', () => {

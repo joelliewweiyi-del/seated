@@ -421,6 +421,8 @@ ${summarize(taken)}`,
         const outcome = await this.book(watch, restaurant, platform, candidate, guest);
         if (outcome === 'booked') return 1;
         if (outcome === 'uncertain') {
+          // The watch is paused and "Check your email" went out: no "Still open" push on top of it.
+          if (fresh.length === 0) return 0;
           note = 'Auto-book got no clear answer, so this watch is paused. Check your email.';
         } else {
           if (fresh.length === 0) {

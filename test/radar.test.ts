@@ -1070,6 +1070,17 @@ describe('watches past their last day', () => {
     expect(store.getWatch(ended.id)!.status).toBe('paused');
     expect(report.watches).toBe(2);
   });
+
+  it('ends a watch on the Amsterdam calendar, not the UTC one: Friday is over at 00:00 Amsterdam time', async () => {
+    const { store, radar, watch, advance } = setup();
+    const w = watch({ dateFrom: FRI, dateTo: FRI });
+    advance(Date.parse('2026-10-09T21:30:00Z') - START.getTime()); // Fri 23:30 in Amsterdam
+    await radar.tick({ all: true });
+    expect(store.getWatch(w.id)!.status).toBe('watching');
+    advance(60 * MIN); // Sat 00:30 in Amsterdam, still Friday in UTC
+    await radar.tick({ all: true });
+    expect(store.getWatch(w.id)!.status).toBe('paused');
+  });
 });
 
 describe('repeat alarm (scarce table on a dated watch)', () => {
@@ -1203,6 +1214,26 @@ describe('repeat alarm (scarce table on a dated watch)', () => {
     s.demo.close('klepel', FRI, '19:30');
     expect(await run(s, 40)).toEqual([]);
     expect(s.notifier.sent.filter((p) => p.title.startsWith('Gone'))).toHaveLength(1);
+  });
+
+  it('sends no "Still open" after an unclear auto-book paused the watch: "Check your email" is the last word', async () => {
+    let bookable = false;
+    const demo = demoPlatform();
+    const platform: Platform = {
+      ...demo,
+      getSlots: async (r, d, p) => (await demo.getSlots(r, d, p)).map((s) => ({ ...s, autoBookable: bookable })),
+      book: async () => ({ ok: false, uncertain: true, error: 'timeout' }),
+    };
+    const s = setup({ autoBookEnabled: true, platform });
+    const w = s.watch({ dateFrom: FRI, dateTo: FRI, autoBook: true });
+    await s.radar.tick({ all: true }); // first read
+    demo.open('klepel', FRI, '19:30');
+    await s.radar.tick({ all: true }); // loud push, not bookable yet
+    bookable = true;
+    s.advance(MIN); // the first repeat step is due
+    await s.radar.tick({ all: true });
+    expect(s.notifier.sent.map((p) => p.title)).toEqual(['Table open: Café de Klepel', 'Check your email: Café de Klepel']);
+    expect(s.store.getWatch(w.id)!.status).toBe('paused');
   });
 
   it('retries a repeat that did not go out', async () => {

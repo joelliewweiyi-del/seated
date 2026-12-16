@@ -64,6 +64,17 @@ describe('the AI search', () => {
     expect(banned.test('guide.michelin.com') && banned.test('www.google.com/maps/place/x') && banned.test('www.thefork.nl') && !banned.test('www.bartsboekje.com')).toBe(true);
   });
 
+  it('keeps the five cleaned restaurants free of Michelin-only tags and michelin.com sources (Dec 2026 clean-up)', () => {
+    const { restaurants } = JSON.parse(readFileSync('data/map-extras.json', 'utf8')) as { restaurants: Record<string, { vibe: string[]; sources: string[] }> };
+    const michelinTag = /michelin|\bstars?\b|michelin plate|bib gourmand/i;
+    for (const id of ['bistro-de-la-mer', 'bougainville', 'restaurant-212', 'toet', 'troef']) {
+      const x = restaurants[id];
+      expect(x, id).toBeDefined();
+      expect(x!.vibe.filter((v) => michelinTag.test(v)), id).toEqual([]);
+      expect(x!.sources.filter((u) => /(^|\.)michelin\.com$/.test(new URL(u).hostname)), id).toEqual([]);
+    }
+  });
+
   it('asks one yes/no question per restaurant, in groups small enough for Jev (32k tokens per question)', () => {
     const list = Array.from({ length: GROUP * 2 + 5 }, (_, i) => r(`r${i}`));
     const reqs = requests('natural wine', list, facts);
