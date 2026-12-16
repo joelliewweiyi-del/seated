@@ -14,10 +14,11 @@ async function listed(page: Page): Promise<number> {
   return (await page.locator('.rows .nm').count()) + folded;
 }
 
-async function visitor(browser: Browser, opts: { phone?: boolean } = {}): Promise<Page> {
+async function visitor(browser: Browser, opts: { phone?: boolean; reducedMotion?: 'reduce' } = {}): Promise<Page> {
   const ctx = await browser.newContext({
     extraHTTPHeaders: { 'x-forwarded-for': `10.0.${run.length}.${ip++}` },
     ...(opts.phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : {}),
+    ...(opts.reducedMotion ? { reducedMotion: opts.reducedMotion } : {}),
   });
   // The location card (e2e/near.spec.ts) would sit over the map.
   await ctx.addInitScript(() => localStorage.setItem('seated.map.where', JSON.stringify({ asked: true })));
@@ -25,6 +26,18 @@ async function visitor(browser: Browser, opts: { phone?: boolean } = {}): Promis
 }
 
 const welcome = (page: Page) => page.getByRole('dialog');
+
+type Sent = { name: string; data?: Record<string, unknown> };
+/** index.html loads Vercel Web Analytics on seated.food only; here a stand-in records what would be sent. Call before goto. */
+async function counted(page: Page): Promise<() => Promise<Sent[]>> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { va: (...a: unknown[]) => void; __va: unknown[][] };
+    w.__va = [];
+    w.va = (...a) => w.__va.push(a);
+  });
+  return () => page.evaluate(() => (window as unknown as { __va: Array<[string, Sent]> }).__va.map((a) => a[1]));
+}
+const named = async (sent: () => Promise<Sent[]>, name: string) => (await sent()).filter((e) => e.name === name);
 
 /** Choose your character: the scene, then the character in it, then its list as it comes. The welcome closes on the map. */
 async function choose(page: Page, scene: string, character: string) {
@@ -356,13 +369,7 @@ test('show my list: the map moves at once, the signs step out and stay tappable;
   const page = await visitor(browser);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // index.html loads Vercel Web Analytics on seated.food only; here a stand-in records what would be sent.
-  await page.addInitScript(() => {
-    const w = window as unknown as { va: (...a: unknown[]) => void; __va: unknown[][] };
-    w.__va = [];
-    w.va = (...a) => w.__va.push(a);
-  });
-  const sent = () => page.evaluate(() => (window as unknown as { __va: Array<[string, { name: string; data?: Record<string, unknown> }]> }).__va.map((a) => a[1]));
+  const sent = await counted(page);
   await page.goto('/map/');
   await expect.poll(async () => (await sent()).map((e) => e.name)).toContain('land');
   expect((await sent()).find((e) => e.name === 'land')?.data).toEqual({ lens: 'all' });
@@ -408,5 +415,78 @@ test('show my list: the map moves at once, the signs step out and stay tappable;
     expect(JSON.stringify(e).toLowerCase()).not.toContain('bacalar');
   }
   expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+// Opus review of Bundle A (16 Dec 2026): a skip counts only a welcome opened on the onboarding and left unfinished.
+test('skip on the characters screen counts one welcome_skip at that step, no welcome_done, and one land', async ({ browser }) => {
+  const page = await visitor(browser);
+  const sent = await counted(page);
+  await page.goto('/map/');
+  await expect.poll(async () => (await named(sent, 'land')).length).toBe(1);
+  await welcome(page).getByRole('button', { name: 'Fashion', exact: true }).click();
+  await expect(welcome(page).getByRole('heading', { name: 'Who are you?' })).toBeVisible();
+  await welcome(page).getByRole('button', { name: 'Skip, show me the map' }).click();
+  await expect(welcome(page)).toHaveCount(0);
+  expect((await named(sent, 'welcome_skip')).map((e) => e.data)).toEqual([{ step: 'characters' }]);
+  expect(await named(sent, 'welcome_done')).toEqual([]);
+  expect(await named(sent, 'land')).toHaveLength(1);
+  await page.context().close();
+});
+
+test('opening a character with its key finishes the welcome: never a welcome_skip', async ({ browser }) => {
+  const maker = await visitor(browser);
+  await maker.goto('/map/');
+  await choose(maker, 'Food', 'Tasting Menu Chaser');
+  const key = await makeCharacter(maker, `Kai ${run}`);
+  await maker.context().close();
+
+  const page = await visitor(browser);
+  const sent = await counted(page);
+  await page.goto('/map/');
+  await welcome(page).getByRole('button', { name: 'Have an account? Use your key' }).click();
+  await welcome(page).getByLabel('Your Seated key').fill(key);
+  await welcome(page).getByRole('button', { name: 'Open my character' }).click();
+  await expect(welcome(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `You: Kai ${run}` })).toBeVisible();
+  expect(await named(sent, 'welcome_skip')).toEqual([]);
+  await page.context().close();
+});
+
+test('a character made from You after the welcome, closed with Done on its key, is never a welcome_skip', async ({ browser }) => {
+  const page = await visitor(browser);
+  const sent = await counted(page);
+  await page.goto('/map/');
+  await choose(page, 'Food', 'Tasting Menu Chaser');
+  expect(await named(sent, 'welcome_done')).toHaveLength(1);
+  await makeCharacter(page, `Noa ${run}`);
+  await welcome(page).getByRole('button', { name: 'Done' }).click();
+  await expect(welcome(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `You: Noa ${run}` })).toBeVisible();
+  expect(await named(sent, 'welcome_skip')).toEqual([]);
+  await page.context().close();
+});
+
+test('reduced motion: show my list moves the camera at once, with no reveal, and its signs can be tapped', async ({ browser }) => {
+  const page = await visitor(browser, { reducedMotion: 'reduce' });
+  await page.goto('/map/');
+  await welcome(page).getByRole('button', { name: 'Fashion', exact: true }).click();
+  await welcome(page).locator('.choice', { hasText: 'Fashion Baddie' }).click();
+  type V = { cam: { x: number; y: number; z: number }; target: unknown; revealing: unknown; hits: Array<{ id: string }> };
+  const state = () =>
+    page.evaluate(() => {
+      const v = (window as unknown as { seatedMap: V }).seatedMap;
+      return { cam: { ...v.cam }, target: v.target, revealing: v.revealing, hits: v.hits.map((h) => h.id) };
+    });
+  const before = await state();
+  await welcome(page).getByRole('button', { name: 'Show my list on the map' }).click();
+  const after = await state();
+  expect(after.revealing).toBeNull();
+  expect(after.target).toBeNull(); // no flight: the camera is already there
+  expect(after.cam).not.toEqual(before.cam);
+  const ids: string[] = await page.evaluate(() => JSON.parse(localStorage.getItem('seated.map.saved')!).ids);
+  expect(ids.length).toBeGreaterThan(0);
+  await expect.poll(async () => (await state()).hits.filter((id) => ids.includes(id)).length).toBeGreaterThan(0);
+  expect((await state()).revealing).toBeNull();
   await page.context().close();
 });

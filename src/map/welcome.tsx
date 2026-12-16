@@ -58,14 +58,18 @@ export function Welcome({ you, start, list, onLens, onClose }: WelcomeProps) {
     onClose();
   };
   const scene = step.startsWith('scene:') ? step.slice(6) : null;
-  // Funnel count: leaving any way but "Show my list on the map" (Skip, Close, Escape, a click outside) is a skip, with
-  // the step it was left on. Counted when the welcome goes, so every way out is covered.
-  const shown = useRef(false);
+  // Funnel count: a welcome opened on the onboarding (the scenes or the list) and left without finishing it (Skip, Close,
+  // Escape, a click outside) is a skip, with the step it was left on. Finishing is "Show my list on the map", a character
+  // opened with its key, or a new character's key shown. Counted when the welcome goes, so every way out is covered.
+  // Opened on a character, its key or the key form (from You) it is no onboarding and never a skip.
+  const onboarding = start === 'scene' || start === 'list' || start.startsWith('scene:');
+  const finished = useRef(false);
   const at = useRef(step);
   at.current = step;
+  if (step === 'key') finished.current = true;
   useEffect(
     () => () => {
-      if (!shown.current) track('welcome_skip', { step: at.current.startsWith('scene:') ? 'characters' : at.current });
+      if (onboarding && !finished.current) track('welcome_skip', { step: at.current.startsWith('scene:') ? 'characters' : at.current });
     },
     [],
   );
@@ -95,7 +99,7 @@ export function Welcome({ you, start, list, onLens, onClose }: WelcomeProps) {
             statusOf={list.statusOf}
             onIds={list.onIds}
             onShow={() => {
-              shown.current = true;
+              finished.current = true;
               track('welcome_done', { count: list.ids.length });
               onLens('mine');
             }}
@@ -103,7 +107,17 @@ export function Welcome({ you, start, list, onLens, onClose }: WelcomeProps) {
         )}
         {step === 'character' && <Character you={you} onDone={(made) => (made ? setStep('key') : close())} />}
         {step === 'key' && <KeyShown you={you} onDone={close} />}
-        {step === 'restore' && <Restore you={you} onDone={(a) => (a.answers?.type ? onLens('you') : setStep('scene'))} onBack={() => setStep('scene')} />}
+        {step === 'restore' && (
+          <Restore
+            you={you}
+            onDone={(a) => {
+              finished.current = true;
+              if (a.answers?.type) onLens('you');
+              else setStep('scene');
+            }}
+            onBack={() => setStep('scene')}
+          />
+        )}
         {step !== 'key' && (
           <div className="welcome-foot">
             <button className="link" onClick={close}>

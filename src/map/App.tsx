@@ -1367,14 +1367,28 @@ function Key() {
   );
 }
 
-function RoomCanvas({ kind, status, free, seed }: { kind: string; status: Status; free: number; seed: number }) {
+/**
+ * The room, drawn once. With `animate` and free tables the candles flicker: the second frame is drawn once too and
+ * stacked on top, and CSS (candle-flicker) shows and hides it, so nothing is drawn again per frame.
+ */
+function RoomCanvas({ kind, status, free, seed, animate = false }: { kind: string; status: Status; free: number; seed: number; animate?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const flicker = useRef<HTMLCanvasElement>(null);
+  const lit = animate && status === 'open';
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
     c.getContext('2d')!.putImageData(drawRoom({ kind, status, free, seed }).toImageData(), 0, 0);
-  }, [kind, status, free, seed]);
-  return <canvas ref={ref} width={ROOM_W} height={ROOM_H} role="img" aria-label={`Inside: ${STATUS_WORD[status].toLowerCase()}`} />;
+    flicker.current?.getContext('2d')!.putImageData(drawRoom({ kind, status, free, seed, frame: 1 }).toImageData(), 0, 0);
+  }, [kind, status, free, seed, lit]);
+  const room = <canvas ref={ref} width={ROOM_W} height={ROOM_H} role="img" aria-label={`Inside: ${STATUS_WORD[status].toLowerCase()}`} />;
+  if (!lit) return room;
+  return (
+    <span className="room-anim">
+      {room}
+      <canvas ref={flicker} className="flicker" width={ROOM_W} height={ROOM_H} aria-hidden="true" />
+    </span>
+  );
 }
 
 interface CardProps {
@@ -1597,7 +1611,7 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
           </div>
         ) : (
           <div className="room">
-            <RoomCanvas kind={r.kind} status={status} free={times.length || 3} seed={seed} />
+            <RoomCanvas kind={r.kind} status={status} free={times.length || 3} seed={seed} animate />
             {r.ig && <IgSticker ig={r.ig} />}
             <button className="btn small close" onClick={onClose} aria-label="Close">
               ✕

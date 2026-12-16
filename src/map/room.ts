@@ -270,6 +270,8 @@ export interface RoomInput {
   /** Free tables to show (0 when full). */
   free: number;
   seed: number;
+  /** The candle's flicker: 1 moves the flame tip a pixel and its glow (App.tsx stacks both frames). Default 0. */
+  frame?: 0 | 1;
 }
 
 /** Draws a room. The canvas is meant to be shown at 2x with image-rendering: pixelated. */
@@ -341,8 +343,9 @@ export function drawRoom(input: RoomInput): Pix {
           p.rect(x + 3, y - 1, 4, 2, c('#ffffff'));
           p.rect(x, y - 5, 1, 4, c('#f4efe4'));
           p.set(x, y - 6, c('#ffb347'));
-          p.set(x, y - 7, c('#ffe08a'));
-          for (let g = 0; g < 8; g++) p.set(x - 4 + ((g * 5) % 9), y - 8 + (g % 3), c('#ffe08a', 60));
+          const f = input.frame ?? 0;
+          p.set(x + f, y - 7, c('#ffe08a'));
+          for (let g = 0; g < 8; g++) p.set(x - 4 + ((g * 5 + f * 2) % 9), y - 8 + ((g + f) % 3), c('#ffe08a', 60));
         } else if (taken) {
           const [x, y] = P(gx + t.w / 2, gy + t.d / 2, t.h + 2);
           p.rect(x - 2, y - 1, 4, 2, c('#ffffff'));

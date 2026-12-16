@@ -1,6 +1,7 @@
 // Draws the map on a canvas: the city (sezlab's images, the level that fits the zoom, loaded as the view needs them)
 // and a sign over every restaurant.
 import { World } from './world';
+import { BOAT_CELL, BOAT_REACH, BOAT_TICK_MS, boatAt, boatCells, boatsInView, projectBoats, type Boat, type BoatKind } from './boats';
 import { pixels, type Look } from './avatar';
 
 export interface Marker {
@@ -363,6 +364,8 @@ export class MapView {
   /** The bob offsets last drawn (see loop). */
   private motion = '';
   private last = performance.now();
+  /** Boats on the IJ and the Amstel (boats.ts): our art only. */
+  private boats: Boat[] = [];
   /** Signs that cascade in after a lens is chosen (reveal); each id has a delay share 0..1 of the window. */
   private revealing: { start: number; duration: number; order: Map<string, number> } | null = null;
   selected: string | null = null;
@@ -387,6 +390,7 @@ export class MapView {
     this.cam = { x: dam.x, y: dam.y, z: 0.5 };
     this.home = { ...this.cam };
     this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (world.onlyOurs) this.boats = projectBoats((lat, lng) => world.project(lat, lng));
     // Only our art: no overview at all. Ours is 11,776 x 5,120 px (240 MB decoded), more than a phone's GPU holds in one
     // texture; its chunk levels cover every zoom, and the fog edge comes from the manifest's coverage.
     if (!world.onlyOurs) {
@@ -551,7 +555,9 @@ export class MapView {
       this.dirty = true;
     }
     const step = this.revealing ? Math.floor((now - this.revealing.start) / 33) : '';
-    const motion = this.reducedMotion ? '' : `${this.selected ? bobAt(now) : ''}|${this.you ? `${ringAt(now)},${liftAt(now)}` : ''}|${step}`;
+    // Boats step twice a second, and only while one is on screen: with none in sight they add no redraw.
+    const boats = this.boatsShown() && boatsInView(this.boats, Math.floor(now / BOAT_TICK_MS) * BOAT_TICK_MS, this.viewBox()) ? Math.floor(now / BOAT_TICK_MS) : '';
+    const motion = this.reducedMotion ? '' : `${this.selected ? bobAt(now) : ''}|${this.you ? `${ringAt(now)},${liftAt(now)}` : ''}|${step}|${boats}`;
     if (this.dirty || moving || motion !== this.motion) this.draw(now);
     this.motion = motion;
     this.dirty = false;
@@ -796,9 +802,50 @@ export class MapView {
     }
     this.waiting = waiting + oursWaiting;
     this.drawFogEdge(toX, toY, W, H);
+    // Boats on the water, under the signs and you.
+    this.drawBoats(ctx, toX, toY, now);
     this.drawMarkers(ctx, toX, toY, W, H, now);
     // You go over the signs: a sign never hides where you are.
     if (this.you) this.drawYou(ctx, this.snap(toX(this.you.x)), this.snap(toY(this.you.y)), now);
+  }
+
+  /** Boats are drawn on our art, with motion allowed, from zoom 0.5 in. */
+  private boatsShown(): boolean {
+    return this.world.onlyOurs && !this.reducedMotion && this.cam.z >= 0.5 && this.boats.length > 0;
+  }
+
+  /** What the screen shows, in world pixels. */
+  private viewBox(): { x0: number; y0: number; x1: number; y1: number } {
+    const { cam, canvas, dpr } = this;
+    const hw = canvas.width / dpr / 2 / cam.z, hh = canvas.height / dpr / 2 / cam.z;
+    return { x0: cam.x - hw, y0: cam.y - hh, x1: cam.x + hw, y1: cam.y + hh };
+  }
+
+  /**
+   * Each boat in hard cells, turned to the screen axis nearest its heading. A cell is BOAT_CELL world pixels wide and
+   * half that tall, as the art squeezes north-south by half; both are whole device pixels at every zoom from 0.5.
+   */
+  private drawBoats(ctx: CanvasRenderingContext2D, toX: (x: number) => number, toY: (y: number) => number, now: number): void {
+    if (!this.boatsShown()) return;
+    const t = Math.floor(now / BOAT_TICK_MS) * BOAT_TICK_MS;
+    const v = this.viewBox();
+    const z = this.cam.z, min = 1 / this.dpr;
+    const u = Math.max(min, this.snap(BOAT_CELL * z));
+    const uh = Math.max(min, this.snap((BOAT_CELL * z) / 2));
+    for (const b of this.boats) {
+      const p = boatAt(b, t);
+      if (p.x < v.x0 - BOAT_REACH || p.x > v.x1 + BOAT_REACH || p.y < v.y0 - BOAT_REACH || p.y > v.y1 + BOAT_REACH) continue;
+      const across = Math.abs(p.dx) >= Math.abs(p.dy);
+      const sign = (across ? Math.sign(p.dx) : Math.sign(p.dy)) || 1;
+      const { cells, mid } = sprite(b.kind);
+      const ox = this.snap(toX(p.x)), oy = this.snap(toY(p.y));
+      for (const [a, c, colour] of cells) {
+        const i = sign > 0 ? a - mid : mid - a - 1;
+        ctx.fillStyle = colour;
+        if (across) ctx.fillRect(ox + i * u, oy + c * uh, u, uh);
+        else ctx.fillRect(ox + c * u, oy + i * uh, u, uh);
+      }
+    }
   }
 
   /** You are here: your character floats over a small ring on the ground, bobbing (still when motion is reduced). */
@@ -1119,6 +1166,16 @@ function pxCircle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numb
 }
 
 /** A box with 2 px borders and notched corners, the house style of every panel and sign. */
+const sprites = new Map<BoatKind, { cells: Array<[number, number, string]>; mid: number }>();
+function sprite(kind: BoatKind) {
+  let s = sprites.get(kind);
+  if (!s) {
+    const cells = boatCells(kind);
+    sprites.set(kind, (s = { cells, mid: Math.round(Math.max(...cells.map(([a]) => a)) / 2) }));
+  }
+  return s;
+}
+
 export function pxBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, border: string, fill: string): void {
   ctx.fillStyle = border;
   ctx.fillRect(x + 2, y, w - 4, h);

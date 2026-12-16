@@ -746,6 +746,26 @@ a {
   image-rendering: pixelated;
   display: block;
 }
+/* The candles on free tables flicker: two frames drawn once, the second shown half the time (RoomCanvas). */
+.room-anim {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.room-anim > canvas {
+  grid-area: 1 / 1;
+}
+.room-anim > .flicker {
+  animation: candle-flicker 0.9s steps(1, end) infinite;
+}
+@keyframes candle-flicker {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
 .room .close {
   position: absolute;
   top: 8px;
@@ -1924,6 +1944,10 @@ a {
   .brand-mark *,
   .dates {
     animation: none !important;
+  }
+  .room-anim > .flicker {
+    animation: none;
+    opacity: 0;
   }
   * {
     scroll-behavior: auto !important;
