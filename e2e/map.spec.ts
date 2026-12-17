@@ -1122,6 +1122,16 @@ test('on a phone a window of your own fits beside the count on one line, and the
   await to.selectOption('21:30');
   await settled(phone);
   await phone.screenshot({ path: 'test-results/screens/map-35-time-dialog.png' });
+  // The five presets wrap inside the dialog: none cut off at its right edge.
+  const presets = dialog.locator('.chips');
+  const dialogBox = (await dialog.boundingBox())!;
+  const buttons = presets.getByRole('button');
+  await expect(buttons).toHaveCount(5);
+  for (const button of await buttons.all()) {
+    const buttonBox = (await button.boundingBox())!;
+    expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
+  }
+  expect(await presets.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   await dialog.getByRole('button', { name: 'Show free tables' }).click();
   await expect(dialog).toBeHidden();
   await expect(phone).toHaveURL(/[?&]time=1930-2130(&|$)/);

@@ -2591,8 +2591,13 @@ a {
   margin-top: 2px;
   font-weight: 600;
 }
+/* The phone's sideways filter strip (.chips under 900 px) must not reach the dialog: its presets wrap. */
 .time-dialog .chips {
-  margin-top: 10px;
+  flex-wrap: wrap;
+  overflow: visible;
+  margin: 10px 0 0;
+  padding: 0;
+  mask-image: none;
 }
 .time-dialog .chip small {
   font: 500 11px/1 var(--text);
