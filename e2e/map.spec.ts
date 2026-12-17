@@ -1017,3 +1017,129 @@ test('a walk-in place says walk in: no booking button, its website, no calendar 
   await expect(card.locator('.cal')).toHaveCount(0);
   await shot(page, '30-walk-in-card');
 });
+
+// Canberk, Dec 2026: "give a flow where you can put a time (window) and you get whats available". Three free places
+// tomorrow: A has a time in the dinner window, B only an earlier one, C is free but its times were never read.
+test('a time window: the count, the list groups, the card and the link all follow it', async ({ page }) => {
+  let day = '';
+  const names: string[] = [];
+  await page.route('**/map/data.json', async (route) => {
+    const data = await (await route.fetch()).json();
+    day = new Date(Date.parse(`${data.start}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10); // tomorrow: no time has gone by
+    data.restaurants.forEach((r: { d: string; t: Record<string, string[]>; readable: boolean; name: string; book: Record<string, string> }, i: number) => {
+      r.d = `${r.d[0]}${i < 3 ? 'o' : 'f'}${r.d.slice(2)}`;
+      delete r.t[day];
+      if (i < 3) Object.assign(r, { readable: true });
+    });
+    data.restaurants[0].t[day] = ['18:00', '20:30'];
+    data.restaurants[1].t[day] = ['17:30'];
+    names.splice(0, 3, ...data.restaurants.slice(0, 3).map((r: { name: string }) => r.name));
+    route.fulfill({ json: data });
+  });
+  await page.goto('/map/');
+  await expect(page.locator('.daypill')).toBeVisible();
+  await page.goto(`/map/?date=${day}`);
+  await expect(page.locator('.list-head h2')).toHaveText('3 free');
+  const chip = page.locator('.list-top .time-chip');
+  await expect(chip).toHaveText('Any time ▾');
+  await chip.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'When do you want to eat?' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Any time' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: /^Dinner/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/[?&]time=1900-2100(&|$)/);
+  await expect(chip).toHaveText('19:00–21:00 ▾');
+  await expect(chip).toHaveAttribute('data-on', '');
+  // Only A is free in the window; B and C stay listed, each under its own head.
+  await expect(page.locator('.list-head h2')).toHaveText('1 free');
+  await expect(page.locator('.list-head .active')).toContainText('Only: 19:00–21:00');
+  const order = await page.locator('.rows .group, .rows .nm').allTextContents();
+  expect(order.slice(0, 6)).toEqual(['Free 19:00–21:00', names[0], 'Free, times not read', names[2], 'Free at other times', names[1]]);
+  const badge = (n: string) => page.locator('.rows .row', { hasText: n }).locator('.badge');
+  await expect(badge(names[0]!)).toHaveText('20:30');
+  await expect(badge(names[1]!)).toHaveText('17:30');
+  await expect(badge(names[2]!)).toHaveText('free');
+  // The signs say the same: A's badge is its time in the window, B's sign recedes.
+  const marker = (id: number) => page.evaluate((i) => {
+    const m = (window as unknown as { seatedMap: { markers: Array<{ name: string; badge: string; open: boolean; dim: boolean }> } }).seatedMap.markers;
+    return m.find((x) => x.name === i)!;
+  }, names[id]!);
+  expect(await marker(0)).toMatchObject({ badge: '20:30', open: true, dim: false });
+  expect(await marker(1)).toMatchObject({ badge: '17:30', open: false, dim: true });
+  expect(await marker(2)).toMatchObject({ badge: 'free', open: false, dim: false });
+  await settled(page);
+  await shot(page, '35c-time-list');
+  // Free only keeps the window's matches.
+  await page.getByRole('button', { name: 'Free only' }).click();
+  await expect(page.locator('.rows .nm')).toHaveText([names[0]!]);
+  await page.getByRole('button', { name: 'Free only' }).click();
+  // A's card picks its time in the window; the earlier one is lighter, still there.
+  await page.locator('.rows .row', { hasText: names[0] }).click();
+  const times = page.locator('.card .time');
+  await expect(times).toHaveText(['18:00', '20:30']);
+  await expect(times.first()).toHaveClass(/\boutside\b/);
+  await expect(times.nth(1)).not.toHaveClass(/\boutside\b/);
+  await expect(page.locator('.card').getByRole('link', { name: /^Book 20:30 on/ })).toBeVisible();
+  await settled(page);
+  await shot(page, '35d-time-card');
+  // B's card says why: nothing in the window, other times below.
+  await page.goto(page.url().replace(/([?&]r=)[^&]+/, `$1${await page.evaluate(async () => (await (await fetch('/map/data.json')).json()).restaurants[1].id)}`));
+  await expect(page.locator('.card .state')).toContainText('No table between 19:00 and 21:00; other times below.');
+  await expect(page.locator('.card').getByRole('link', { name: /^Book 17:30 on/ })).toBeVisible();
+  // A reload keeps the window from the link.
+  await page.reload();
+  await expect(page).toHaveURL(/[?&]time=1900-2100(&|$)/);
+  await page.locator('.card .close').first().click();
+  await expect(chip).toHaveText('19:00–21:00 ▾');
+  // Show all clears the window with the filters; the link drops it.
+  await page.locator('.list-head .active').getByRole('button', { name: 'Show all' }).click();
+  await expect(chip).toHaveText('Any time ▾');
+  await expect(page.locator('.list-head h2')).toHaveText('3 free');
+  await expect.poll(() => new URL(page.url()).searchParams.get('time')).toBeNull();
+  // A broken window in a link is ignored.
+  await page.goto(`/map/?date=${day}&time=2100-1900`);
+  await expect(chip).toHaveText('Any time ▾');
+});
+
+test('on a phone a window of your own fits beside the count on one line, and the chrome stays small', async ({ browser }) => {
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await phone.addInitScript(() => {
+    localStorage.setItem('seated.map.you', JSON.stringify({ answers: {}, key: null, welcomed: true }));
+    localStorage.setItem('seated.map.hello', JSON.stringify({ seen: true }));
+    localStorage.setItem('seated.map.where', JSON.stringify({ asked: true }));
+  });
+  await phone.goto('/map/');
+  const chip = phone.locator('.list-top .time-chip');
+  await chip.click();
+  const dialog = phone.getByRole('dialog');
+  const [from, to] = [dialog.getByLabel('From'), dialog.getByLabel('To')];
+  // From past To pulls To along; To before From pulls From back.
+  await from.selectOption('22:00');
+  await expect(to).toHaveValue('22:00');
+  await to.selectOption('19:30');
+  await expect(from).toHaveValue('19:30');
+  await to.selectOption('21:30');
+  await settled(phone);
+  await phone.screenshot({ path: 'test-results/screens/map-35-time-dialog.png' });
+  await dialog.getByRole('button', { name: 'Show free tables' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(phone).toHaveURL(/[?&]time=1930-2130(&|$)/);
+  await expect(chip).toHaveText('19:30–21:30 ▾');
+  // One row: the count, the window and List share a line, nothing spills out.
+  const boxes = await phone.locator('.list-top > *').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width).map((e) => e.getBoundingClientRect()).map((b) => ({ top: b.top, bottom: b.bottom, right: b.right })));
+  expect(boxes.length).toBe(3);
+  const mid = (b: { top: number; bottom: number }) => (b.top + b.bottom) / 2;
+  for (const b of boxes) expect(Math.abs(mid(b) - mid(boxes[0]!))).toBeLessThanOrEqual(4);
+  for (const b of boxes) expect(b.right).toBeLessThanOrEqual(390);
+  expect(await phone.locator('.list-top').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const chrome = await phone.evaluate(() => {
+    const h = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().height;
+    return h('.top') + h('.side > *') + h('.foot');
+  });
+  expect(chrome).toBeLessThan(844 * 0.22);
+  await settled(phone);
+  await phone.screenshot({ path: 'test-results/screens/map-35b-phone-time.png' });
+  await phone.close();
+});

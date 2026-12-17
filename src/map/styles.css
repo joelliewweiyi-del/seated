@@ -2568,3 +2568,66 @@ a {
   margin: 0;
   justify-content: center;
 }
+
+/* ── the time window (Canberk, Dec 2026) ─────────────────────────────── */
+/* Beside the count, one row with it on every screen: never wraps, never shrinks. */
+.list-top .time-chip {
+  flex: none;
+  white-space: nowrap;
+}
+.list-top .time-chip[data-on] {
+  background: var(--ink);
+  color: var(--panel);
+}
+.list-top .sheet-toggle {
+  cursor: pointer;
+}
+/* A time outside the window: lighter, still tappable. */
+.time.outside:not([aria-pressed='true']) {
+  opacity: 0.5;
+}
+.state .window-note {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+}
+.time-dialog .chips {
+  margin-top: 10px;
+}
+.time-dialog .chip small {
+  font: 500 11px/1 var(--text);
+  opacity: 0.75;
+  margin-left: 4px;
+}
+.time-dialog .chip[aria-pressed='true'] small {
+  opacity: 0.9;
+}
+.time-range {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.time-range label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 14px/1 var(--px);
+}
+.time-range select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--glass-ctl);
+  box-shadow: var(--hair);
+  font: 600 15px/1 var(--px);
+}
+.time-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.dialog .time-actions .btn {
+  margin-top: 0;
+}

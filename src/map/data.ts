@@ -153,3 +153,53 @@ export function freeTimes(r: Pick<MapRestaurant, 't'>, date: string, now = new D
   const here = amsterdamNow(now);
   return date === here.date ? list.filter((t) => t > here.time) : list;
 }
+
+/**
+ * A time window for the evening (Canberk, Dec 2026: "put a time (window) and you get what's available"): restaurant-local
+ * "HH:mm", both ends included. It lives in the link (`?time=1900-2100`), never in storage, so a forgotten window never
+ * makes a later visit look empty.
+ */
+export interface TimeWindow {
+  from: string;
+  to: string;
+}
+
+/** `?time=1900-2100` to a window; null when absent, malformed or backwards. */
+export function parseTimeWindow(raw: string | null): TimeWindow | null {
+  const m = raw?.match(/^([01]\d|2[0-3])([0-5]\d)-([01]\d|2[0-3])([0-5]\d)$/);
+  if (!m) return null;
+  const from = `${m[1]}:${m[2]}`, to = `${m[3]}:${m[4]}`;
+  return from <= to ? { from, to } : null;
+}
+
+export function formatTimeParam(w: TimeWindow): string {
+  return `${w.from.replace(':', '')}-${w.to.replace(':', '')}`;
+}
+
+export function formatTimeLabel(w: TimeWindow): string {
+  return `${w.from}–${w.to}`;
+}
+
+/**
+ * How a restaurant's day fits the window. `match`: a free time inside it (or no window and a free table). `other`: its
+ * times were read and none falls inside, also when today's have all gone by. `unread`: free that day, times not read.
+ * `none`: no free table that day.
+ */
+export type WindowFitKind = 'match' | 'other' | 'unread' | 'none';
+export interface WindowFit {
+  kind: WindowFitKind;
+  /** The day's free times still ahead. */
+  times: string[];
+  /** Those inside the window; all of them without a window. */
+  inWindow: string[];
+}
+
+export function windowFit(r: Pick<MapRestaurant, 't'>, status: Status, date: string, win: TimeWindow | null, now = new Date()): WindowFit {
+  const times = freeTimes(r, date, now);
+  if (status !== 'open') return { kind: 'none', times: [], inWindow: [] };
+  if (!win) return { kind: 'match', times, inWindow: times };
+  // Whether the day was read, not whether times are left: today's gone-by times can empty a list that was read.
+  if (!Object.prototype.hasOwnProperty.call(r.t, date)) return { kind: 'unread', times: [], inWindow: [] };
+  const inWindow = times.filter((t) => t >= win.from && t <= win.to);
+  return { kind: inWindow.length > 0 ? 'match' : 'other', times, inWindow };
+}

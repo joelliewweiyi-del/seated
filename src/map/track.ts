@@ -1,7 +1,7 @@
 // Anonymous funnel counts through Vercel Web Analytics (`window.va`, loaded by index.html on seated.food only): no
 // cookies, no ids, never what someone typed. Elsewhere (local, tests) there is no `va` and nothing is sent.
 
-export type TrackEvent = 'land' | 'welcome_skip' | 'welcome_done' | 'search' | 'card_open' | 'book_tap' | 'call_tap';
+export type TrackEvent = 'land' | 'welcome_skip' | 'welcome_done' | 'search' | 'card_open' | 'book_tap' | 'call_tap' | 'time_set';
 type Value = string | number | boolean | null | undefined;
 
 /** Vercel Pro takes at most 2 properties per event; a longer string is cut. */

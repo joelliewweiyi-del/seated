@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useAiSearch, type AiSearch } from './aiSearch';
-import { ago, badgeStyle, codeOn, dateAt, dayIndex, dayLabel, freeTimes, linkAt, loadData, opensOn, phoneWords, STATUS_COLOUR, STATUS_WORD, statusOf, timeSpan, weekday, type MapData, type MapRestaurant, type Status } from './data';
+import { ago, badgeStyle, codeOn, dateAt, dayIndex, dayLabel, formatTimeLabel, formatTimeParam, freeTimes, linkAt, loadData, opensOn, parseTimeWindow, phoneWords, STATUS_COLOUR, STATUS_WORD, statusOf, timeSpan, weekday, windowFit, type MapData, type MapRestaurant, type Status, type TimeWindow, type WindowFit } from './data';
 import { MapView, ZOOMS, type Marker } from './render';
 import { drawRoom, ROOM_H, ROOM_W } from './room';
 import { KIND_WORD, Marks, metres, michelinWords, useRemembered, bike } from './marks';
@@ -21,14 +21,36 @@ const ORDER: Status[] = ['open', 'later', 'full', 'none', 'closed', 'unknown'];
 const NO_DATE_LINK = new Set(['Tebi', 'Guestplan', 'Frank']);
 /** How long freed tables last, as the card says it: minutes under an hour and a half, else whole hours. */
 const formatPace = (min: number) => (min < 90 ? `~${min} min` : `~${Math.round(min / 60)} h`);
-const GROUP_WORD: Record<Status, string> = {
+/** A row's group in the list: its status, with a free day split by the time window (match stays 'open'). */
+type Group = Status | 'unread' | 'other';
+const GROUP_WORD: Record<Group, string> = {
   open: 'Tables free',
+  unread: 'Free, times not read',
+  other: 'Free at other times',
   later: 'Not bookable yet',
   full: 'Fully booked',
   none: 'No tables online',
   closed: 'Closed',
   unknown: 'Book on their site',
 };
+/** List and search order: free in the window, free with times unread, free at other times, then the rest. */
+const GROUP_RANK: Record<Group, number> = { ...STATUS_RANK, unread: 290, other: 280 };
+function groupOf(s: Status, fit: WindowFit): Group {
+  return s !== 'open' || fit.kind === 'match' || fit.kind === 'none' ? s : fit.kind;
+}
+/** A sign's rank: free in the window first, then free with times unread, below that free at other times (above full). */
+function signRank(s: Status, fit: WindowFit): number {
+  return s !== 'open' || fit.kind === 'match' ? STATUS_RANK[s] : fit.kind === 'unread' ? 220 : 150;
+}
+/** The window presets: one tap applies and closes. */
+const TIME_PRESETS: Array<[string, TimeWindow]> = [
+  ['Lunch', { from: '12:00', to: '14:30' }],
+  ['Early', { from: '17:30', to: '19:00' }],
+  ['Dinner', { from: '19:00', to: '21:00' }],
+  ['Late', { from: '21:00', to: '23:00' }],
+];
+/** The custom window's steps: every half hour from 11:00 to 23:30. */
+const HALF_HOURS = Array.from({ length: 26 }, (_, i) => `${String(11 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
 interface Filters {
   open: boolean;
@@ -63,11 +85,11 @@ interface Placed {
   onMap: boolean;
 }
 
-function readUrl(): { date: string | null; r: string | null; lens: string | null } {
+function readUrl(): { date: string | null; r: string | null; lens: string | null; time: TimeWindow | null } {
   const q = new URLSearchParams(location.search);
   // A list travels as ?list=<id>; inside the page it is the lens 'l:<id>'.
   const list = q.get('list');
-  return { date: q.get('date'), r: q.get('r'), lens: list ? `l:${list}` : q.get('lens') };
+  return { date: q.get('date'), r: q.get('r'), lens: list ? `l:${list}` : q.get('lens'), time: parseTimeWindow(q.get('time')) };
 }
 
 /** What the map is seen through: a guide's picks, your picks, or a list (yours or someone else's). */
@@ -95,10 +117,11 @@ const NO_RESTAURANTS: MapRestaurant[] = [];
 /** A place that takes no bookings at all (Bon Burger West, 20 Nov 2026): no calendar to read, nothing to book. */
 const walkIn = (r: MapRestaurant) => r.platform === 'walk-in';
 
-function badgeFor(r: MapRestaurant, status: Status, date: string): string {
+function badgeFor(r: MapRestaurant, status: Status, date: string, fit: WindowFit): string {
   switch (status) {
     case 'open':
-      return timeSpan(freeTimes(r, date));
+      // In the window: its times there. Free at other times: those times. Times not read: just "free".
+      return fit.kind === 'unread' ? 'free' : timeSpan(fit.kind === 'other' ? fit.times : fit.inWindow);
     case 'later': {
       const o = opensOn(r, date);
       return o ? `opens ${dayLabel(o).slice(4)}` : 'soon';
@@ -153,6 +176,12 @@ export function App() {
   // No lens in the link: every restaurant (Joel, 25 Nov 2026: "The standard should just be showing everything"; it was the
   // curated list, and a first visitor did not know restaurants were hidden). An old ?lens=all link is the same.
   const [lensId, setLens] = useState<string | null>(readUrl().lens);
+  // The time window: in the link only, never stored (a forgotten window would make a later visit look empty).
+  const [timeWindow, setTimeWindow] = useState<TimeWindow | null>(readUrl().time);
+  const applyTime = useCallback((w: TimeWindow | null, how: 'preset' | 'custom' | 'clear') => {
+    setTimeWindow(w);
+    track('time_set', { window: w ? formatTimeParam(w) : 'any', how });
+  }, []);
   const [filters, setFilters] = useRemembered<Filters>('seated.map.filters', NO_FILTERS);
   const [saved, setSaved] = useRemembered<{ ids: string[] }>('seated.map.saved', { ids: [] });
   const favs = useMemo(() => new Set(saved.ids), [saved]);
@@ -228,6 +257,8 @@ export function App() {
   }, [world]);
 
   const statusOfR = useCallback((r: MapRestaurant) => (day && data ? statusOf(codeOn(r, data, day)) : 'unknown'), [day, data]);
+  // How each restaurant's day fits the time window: the one answer the signs, the list, the search and the card share.
+  const fitOf = useCallback((r: MapRestaurant) => windowFit(r, statusOfR(r), day ?? '', timeWindow), [statusOfR, day, timeWindow]);
 
   // Your picks: the restaurants that fit your taste best.
   const picks = useMemo(() => (data && you.profile ? picksFor(you, data.restaurants, statusOfR, 12) : []), [data, you.profile, you.taste, statusOfR]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,6 +293,7 @@ export function App() {
     const markers: Marker[] = [];
     for (const p of placed) {
       const s = statusOfR(p.r);
+      const fit = fitOf(p.r);
       if (!inKinds(filters, p.r, favs)) continue;
       const match = !q || matches(p.r, q) || !!ai?.ids?.has(p.r.id);
       markers.push({
@@ -271,19 +303,20 @@ export function App() {
         ax: p.ax,
         ay: p.ay,
         colour: STATUS_COLOUR[s],
-        badge: badgeFor(p.r, s, day),
+        badge: badgeFor(p.r, s, day, fit),
         hollow: s === 'none',
-        rank: STATUS_RANK[s] + (p.r.hot ?? 0) * 20 + (p.r.michelin ? 15 : 0) + (lens && inLens(lens, p.r) ? 400 : 0),
+        rank: signRank(s, fit) + (p.r.hot ?? 0) * 20 + (p.r.michelin ? 15 : 0) + (lens && inLens(lens, p.r) ? 400 : 0),
         // A search looks at every restaurant, whatever list is on (Joel, 25 Nov 2026: "she wanted everything to be searched").
-        dim: (filters.open && s !== 'open') || !match || (!q && !inLens(lens, p.r)),
-        open: s === 'open',
+        // Free only keeps the window's matches; free only at other times always recedes.
+        dim: (filters.open && fit.kind !== 'match') || fit.kind === 'other' || !match || (!q && !inLens(lens, p.r)),
+        open: s === 'open' && fit.kind === 'match',
         pin: !q && !inLens(lens, p.r),
       });
     }
     view.setMarkers(markers);
     view.keepClear(placed.map((p) => ({ x: p.ax, y: p.ay })));
     view.setYou(me && !me.note ? world.project(me.lat, me.lng) : null, you.account ? cleanLook(you.account.avatar) : null);
-  }, [placed, day, data, world, filters, favs, query, statusOfR, me, lens, you.account, ai]);
+  }, [placed, day, data, world, filters, favs, query, statusOfR, fitOf, me, lens, you.account, ai]);
 
   // Where you are. Found on every load, the map flies there (Joel, 20 Nov 2026: "When I load the page I want to be
   // immediately transported to my location"); the browser asks first if it has to. On load (`quiet`) a refusal or a
@@ -394,6 +427,7 @@ export function App() {
     if (day !== data.start) q.set('date', day);
     if (selected) q.set('r', selected);
     if (lens) q.set(lens.kind === 'list' ? 'list' : 'lens', lens.kind === 'list' ? lens.id.slice(2) : lens.id);
+    if (timeWindow) q.set('time', formatTimeParam(timeWindow));
     const next = `${location.pathname}${q.toString() ? `?${q}` : ''}`;
     if (next === `${location.pathname}${location.search}`) return;
     try {
@@ -401,7 +435,7 @@ export function App() {
     } catch {
       // A sandboxed frame (an embed, a preview) may refuse a URL change. The map works without it.
     }
-  }, [day, selected, data, lens, lensId]);
+  }, [day, selected, data, lens, lensId, timeWindow]);
 
   const focus = useCallback(
     (id: string) => {
@@ -562,11 +596,12 @@ export function App() {
   const asked = query.trim().toLowerCase();
   const hits = asked
     ? placed
-        .map((p) => ({ r: p.r, s: statusOfR(p.r) }))
+        .map((p) => ({ r: p.r, s: statusOfR(p.r), fit: fitOf(p.r) }))
         .filter(({ r }) => matches(r, asked) || !!ai?.ids?.has(r.id))
-        .sort((a, b) => STATUS_RANK[b.s] - STATUS_RANK[a.s] || a.r.name.localeCompare(b.r.name))
+        .sort((a, b) => GROUP_RANK[groupOf(b.s, b.fit)] - GROUP_RANK[groupOf(a.s, a.fit)] || a.r.name.localeCompare(b.r.name))
     : null;
-  const freeOf = (rs: Placed[]) => rs.filter((p) => statusOfR(p.r) === 'open').length;
+  // "Free" everywhere means free in the time window, when one is set.
+  const freeOf = (rs: Placed[]) => rs.filter((p) => fitOf(p.r).kind === 'match').length;
   const lists: ListChoice[] = data
     ? [
         { id: 'all', name: 'All places', by: 'All of Seated', line: '', picks: placed.length, free: freeOf(placed) },
@@ -650,6 +685,7 @@ export function App() {
                 data={data}
                 day={day}
                 status={statusOfR(sel)}
+                timeWindow={timeWindow}
                 onLens={(id) => {
                   setLens(id);
                   setSelected(null);
@@ -666,6 +702,10 @@ export function App() {
                 day={day}
                 placed={placed}
                 statusOf={statusOfR}
+                fitOf={fitOf}
+                timeWindow={timeWindow}
+                onTime={() => setDialog('time')}
+                onClearTime={() => applyTime(null, 'clear')}
                 filters={filters}
                 onFilters={setFilters}
                 lens={lens}
@@ -757,6 +797,16 @@ export function App() {
         />
       ) : (
         (dialog === 'about' || dialog === 'restaurants') && <Dialog kind={dialog} onKind={setDialog} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'time' && (
+        <TimeDialog
+          current={timeWindow}
+          onApply={(w, how) => {
+            applyTime(w, how);
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'welcome' && data && day && (
         <Welcome
@@ -977,7 +1027,7 @@ function Find(p: {
   query: string;
   onQuery: (v: string) => void;
   /** The restaurants that answer the search, or null without one. */
-  hits: Array<{ r: MapRestaurant; s: Status }> | null;
+  hits: Array<{ r: MapRestaurant; s: Status; fit: WindowFit }> | null;
   /** Told when the answers open or close: a wide screen hides the list meanwhile. */
   onShown: (shown: boolean) => void;
   /** The AI answer is still on its way. */
@@ -1091,9 +1141,9 @@ function Find(p: {
       {shown && (
         <ul className="px pop hits" id="hits" aria-label="Search results">
           {p.hits!.length === 0 && !p.busy && <li className="empty">No restaurant matches that.</li>}
-          {p.hits!.map(({ r, s }) => (
+          {p.hits!.map(({ r, s, fit }) => (
             <li key={r.id}>
-              <PlaceRow r={r} s={s} data={p.data} day={p.day} fav={p.favs.has(r.id)} onPick={pick} />
+              <PlaceRow r={r} s={s} fit={fit} data={p.data} day={p.day} fav={p.favs.has(r.id)} onPick={pick} />
             </li>
           ))}
           {/* The wait for the AI answer, under any names found so far (Joel, 27 Nov 2026: "Show an interesting loading
@@ -1113,7 +1163,7 @@ function Find(p: {
 }
 
 /** One restaurant as a row, in the list and under the search: status, name, marks, area and the day's badge. */
-function PlaceRow({ r, s, data, day, fav, lead = '', onPick }: { r: MapRestaurant; s: Status; data: MapData; day: string; fav: boolean; lead?: string; onPick: (id: string) => void }) {
+function PlaceRow({ r, s, fit, data, day, fav, lead = '', onPick }: { r: MapRestaurant; s: Status; fit: WindowFit; data: MapData; day: string; fav: boolean; lead?: string; onPick: (id: string) => void }) {
   const next = s !== 'open' && r.readable ? firstFree(r, data, day) : null;
   return (
     <button className="row" onClick={() => onPick(r.id)}>
@@ -1132,7 +1182,7 @@ function PlaceRow({ r, s, data, day, fav, lead = '', onPick }: { r: MapRestauran
         </span>
       </span>
       <span className="badge" style={badgeStyle(s)}>
-        {badgeFor(r, s, day)}
+        {badgeFor(r, s, day, fit)}
       </span>
     </button>
   );
@@ -1200,6 +1250,12 @@ interface ListProps {
   day: string;
   placed: Placed[];
   statusOf: (r: MapRestaurant) => Status;
+  /** How the restaurant's day fits the time window (windowFit). */
+  fitOf: (r: MapRestaurant) => WindowFit;
+  timeWindow: TimeWindow | null;
+  /** Opens the time window dialog. */
+  onTime: () => void;
+  onClearTime: () => void;
   filters: Filters;
   onFilters: (f: Filters) => void;
   /** The lens the list is seen through, or null for every restaurant. */
@@ -1235,14 +1291,19 @@ function List(p: ListProps) {
   const q = p.query.trim().toLowerCase();
   const f = p.filters;
   const hasMichelin = p.placed.some((x) => x.r.michelin);
+  const w = p.timeWindow;
   const rows = p.placed
-    .map((x) => ({ r: x.r, s: p.statusOf(x.r), m: p.me ? metres(p.me, x.r) : 0 }))
+    .map((x) => {
+      const s = p.statusOf(x.r);
+      const fit = p.fitOf(x.r);
+      return { r: x.r, s, fit, g: groupOf(s, fit), m: p.me ? metres(p.me, x.r) : 0 };
+    })
     // A search looks at every restaurant (the list on or not); without one, the list on decides.
-    .filter(({ r, s }) => (q ? matches(r, q) || !!p.ai?.ids?.has(r.id) : inLens(p.lens, r)) && inKinds(f, r, p.favs) && (!f.open || s === 'open'))
+    .filter(({ r, fit }) => (q ? matches(r, q) || !!p.ai?.ids?.has(r.id) : inLens(p.lens, r)) && inKinds(f, r, p.favs) && (!f.open || fit.kind === 'match'))
     .sort((a, b) =>
       p.me
         ? a.m - b.m
-        : STATUS_RANK[b.s] - STATUS_RANK[a.s] ||
+        : GROUP_RANK[b.g] - GROUP_RANK[a.g] ||
           (p.lens?.rank ? (p.lens.rank.get(a.r.id) ?? 99) - (p.lens.rank.get(b.r.id) ?? 99) : 0) ||
           Number(b.r.michelin === '3') - Number(a.r.michelin === '3') ||
           (b.r.hot ?? 0) - (a.r.hot ?? 0) ||
@@ -1250,10 +1311,10 @@ function List(p: ListProps) {
     );
   const guide = p.lens;
   const seen = p.placed.filter((x) => (q ? matches(x.r, q) || !!p.ai?.ids?.has(x.r.id) : inLens(p.lens, x.r)));
-  const openCount = seen.filter((x) => p.statusOf(x.r) === 'open').length;
-  const hotOpen = seen.filter((x) => x.r.hot && p.statusOf(x.r) === 'open').length;
+  const openCount = seen.filter((x) => p.fitOf(x.r).kind === 'match').length;
+  const hotOpen = seen.filter((x) => x.r.hot && p.fitOf(x.r).kind === 'match').length;
   const anyKind = f.stars || f.bib || f.hot || f.fav;
-  const active = [...CHIPS, ...MORE_CHIPS].filter(([k]) => f[k]).map(([, label]) => label);
+  const active = [...(w ? [formatTimeLabel(w)] : []), ...[...CHIPS, ...MORE_CHIPS].filter(([k]) => f[k]).map(([, label]) => label)];
   const moreOn = MORE_CHIPS.filter(([k]) => f[k]).length;
   const [moreOpen, setMoreOpen] = useState(false);
   // Places we cannot read sort last ("Book on their site"): folded into one line unless a search or Near me is on.
@@ -1264,7 +1325,7 @@ function List(p: ListProps) {
   // On a phone the whole list scrolls as one (search and chips go with the rows); elsewhere only the rows do.
   const narrow = useNarrow();
   const [scroller, more, check] = useMore<HTMLElement>(`${shown.length}${q}${active}${p.lens?.id}${narrow}${p.collapsed}${moreOpen}`);
-  let last: Status | null = null;
+  let last: Group | null = null;
   return (
     <section className="px list" ref={narrow ? scroller : undefined} onScroll={narrow ? check : undefined}>
       <div className="list-head">
@@ -1272,10 +1333,15 @@ function List(p: ListProps) {
           <button className="row head-toggle" onClick={p.onToggle} aria-expanded={!p.collapsed}>
             <span className="stud" style={{ background: STATUS_COLOUR.open }} aria-hidden="true" />
             <h2>{openCount} free</h2>
-            <span className="sheet-toggle" aria-hidden="true">
-              {p.collapsed ? 'List ▴' : 'Show map'}
-            </span>
           </button>
+          {/* The time window (Canberk, Dec 2026): beside the count, the same spot on a phone and a computer. */}
+          <button className="chip time-chip" data-on={w ? '' : undefined} aria-haspopup="dialog" onClick={p.onTime} aria-label={w ? `Time: ${formatTimeLabel(w)}` : undefined} title="When do you want to eat?">
+            {w ? formatTimeLabel(w) : 'Any time'} <span aria-hidden="true">▾</span>
+          </button>
+          {/* Phones: the sheet's own handle; the count before it is the keyboard's way to open and close the sheet. */}
+          <span className="sheet-toggle" aria-hidden="true" onClick={p.onToggle}>
+            {p.collapsed ? 'List ▴' : 'Show map'}
+          </span>
         </div>
         <p className="sum">
           {q
@@ -1303,7 +1369,13 @@ function List(p: ListProps) {
         {active.length > 0 && (
           <p className="active">
             Only: {active.join(', ')}
-            <button className="link" onClick={() => p.onFilters(NO_FILTERS)}>
+            <button
+              className="link"
+              onClick={() => {
+                p.onFilters(NO_FILTERS);
+                if (w) p.onClearTime();
+              }}
+            >
               Show all
             </button>
           </p>
@@ -1335,7 +1407,7 @@ function List(p: ListProps) {
       <ul className="rows" ref={narrow ? undefined : (scroller as RefObject<HTMLUListElement | null>)} onScroll={narrow ? undefined : check}>
         {rows.length === 0 && !(q && p.ai?.busy) && (
           <li className="empty">
-            {f.open ? `Nothing free on ${dayLabel(p.day)}${anyKind ? ' among these' : ''}.` : q ? 'No restaurant matches that.' : 'None of these yet.'}
+            {f.open ? `Nothing free${w ? ` ${formatTimeLabel(w)}` : ''} on ${dayLabel(p.day)}${anyKind ? ' among these' : ''}.` : q ? 'No restaurant matches that.' : 'None of these yet.'}
             {f.fav && !p.favs.size && <div>Add a restaurant from its card with ♥ and it shows here.</div>}
             {f.open && p.nextOpen && (
               <div>
@@ -1346,13 +1418,13 @@ function List(p: ListProps) {
             )}
           </li>
         )}
-        {shown.map(({ r, s, m }) => {
-          const head = !p.me && s !== last;
-          last = s;
+        {shown.map(({ r, s, fit, g, m }) => {
+          const head = !p.me && g !== last;
+          last = g;
           return (
             <li key={r.id}>
-              {head && (s === 'unknown' && !q ? <RestFold n={rest} open onToggle={() => setRestOpen(false)} /> : <div className="group label">{GROUP_WORD[s]}</div>)}
-              <PlaceRow r={r} s={s} data={p.data} day={p.day} fav={p.lens?.kind !== 'mine' && p.favs.has(r.id)} lead={p.me ? `${bike(m)} · ` : ''} onPick={p.onPick} />
+              {head && (g === 'unknown' && !q ? <RestFold n={rest} open onToggle={() => setRestOpen(false)} /> : <div className="group label">{g === 'open' && w ? `Free ${formatTimeLabel(w)}` : GROUP_WORD[g]}</div>)}
+              <PlaceRow r={r} s={s} fit={fit} data={p.data} day={p.day} fav={p.lens?.kind !== 'mine' && p.favs.has(r.id)} lead={p.me ? `${bike(m)} · ` : ''} onPick={p.onPick} />
             </li>
           );
         })}
@@ -1428,6 +1500,8 @@ interface CardProps {
   data: MapData;
   day: string;
   status: Status;
+  /** The time window: its first free time is picked, times outside it are lighter. */
+  timeWindow: TimeWindow | null;
   saved: boolean;
   onSave: () => void;
   onClose: () => void;
@@ -1458,8 +1532,8 @@ function useMore<T extends HTMLElement>(key: unknown): [RefObject<T | null>, boo
 }
 
 /** Share the card's link: the phone's share sheet where there is one, else copy it. */
-async function share(r: MapRestaurant, day: string): Promise<string> {
-  const url = `${location.origin}${location.pathname}?r=${encodeURIComponent(r.id)}&date=${day}${OUR_ART ? '' : '&art=sez'}`;
+async function share(r: MapRestaurant, day: string, w: TimeWindow | null): Promise<string> {
+  const url = `${location.origin}${location.pathname}?r=${encodeURIComponent(r.id)}&date=${day}${w ? `&time=${formatTimeParam(w)}` : ''}${OUR_ART ? '' : '&art=sez'}`;
   const text = `${r.name}, ${dayLabel(day, { long: true })}`;
   if (navigator.share) {
     try {
@@ -1530,16 +1604,19 @@ function IgSticker({ ig }: { ig: string }) {
   );
 }
 
-function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onLens, you }: CardProps) {
+function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose, onDay, onLens, you }: CardProps) {
   const times = freeTimes(r, day);
+  const fit = windowFit(r, status, day, timeWindow);
+  const outside = (t: string) => !!timeWindow && (t < timeWindow.from || t > timeWindow.to);
+  const timeClass = (t: string) => `time${outside(t) ? ' outside' : ''}`;
   const lunch = times.filter((t) => t < '16:00');
   const dinner = times.filter((t) => t >= '16:00');
   const next = status !== 'open' && r.readable ? firstFree(r, data, day) : null;
   const [shared, setShared] = useState('');
-  // The time the guest picked; the first free one until they pick. Book and the hint follow it.
+  // The time the guest picked; until they pick, the first free one in the window, else the first free one. Book and the hint follow it.
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => setPicked(null), [r.id, day]);
-  const pick = picked && times.includes(picked) ? picked : times[0] ?? null;
+  useEffect(() => setPicked(null), [r.id, day, timeWindow?.from, timeWindow?.to]);
+  const pick = picked && times.includes(picked) ? picked : fit.inWindow[0] ?? fit.times[0] ?? null;
   const words = michelinWords(r);
   const dayLink = r.book[day] ?? r.link;
   const book = status === 'open' && pick && dayLink ? linkAt(dayLink, pick) : dayLink;
@@ -1583,7 +1660,7 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
         {status === 'open' && times.length > 0 ? (
           <div className="times strip" role="group" aria-label={`Free times, ${dayLabel(day, { long: true })}`}>
             {times.map((t) => (
-              <button key={t} className="time" aria-pressed={t === pick} onClick={() => setPicked(t)}>
+              <button key={t} className={timeClass(t)} aria-pressed={t === pick} onClick={() => setPicked(t)}>
                 {t}
               </button>
             ))}
@@ -1701,6 +1778,11 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
                 {dayLabel(day, { long: true })}: {walkIn(r) ? 'walk in' : STATUS_WORD[status].toLowerCase()}
               </b>
               <span>{stateLine(r, status, day)}</span>
+              {timeWindow && fit.kind === 'other' && (
+                <span className="window-note">
+                  No table between {timeWindow.from} and {timeWindow.to}; other times below.
+                </span>
+              )}
               {r.readable && <span className="seen">Seen {ago(r.readAt)}: {r.goneMin ? `freed tables go in ${formatPace(r.goneMin)}.` : 'tables can go fast.'}</span>}
             </div>
           </div>
@@ -1713,7 +1795,7 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
                 <div key={label as string} className="times">
                   {lunch.length > 0 && dinner.length > 0 && <span className="label">{label as string}</span>}
                   {(list as string[]).map((t) => (
-                    <button key={t} className="time" aria-pressed={t === pick} onClick={() => setPicked(t)}>
+                    <button key={t} className={timeClass(t)} aria-pressed={t === pick} onClick={() => setPicked(t)}>
                       {t}
                     </button>
                   ))}
@@ -1762,7 +1844,7 @@ function Card({ r, offMap, data, day, status, saved, onSave, onClose, onDay, onL
             <a className="btn" href={route} target="_blank" rel="noopener">
               Directions
             </a>
-            <button className="btn" onClick={() => share(r, day).then(setShared)}>
+            <button className="btn" onClick={() => share(r, day, timeWindow).then(setShared)}>
               {shared || 'Share'}
             </button>
           </div>
@@ -1822,7 +1904,77 @@ function MoreBar() {
   );
 }
 
-type DialogKind = 'about' | 'restaurants' | 'lists' | 'welcome' | 'you';
+type DialogKind = 'about' | 'restaurants' | 'lists' | 'welcome' | 'you' | 'time';
+
+/** When do you want to eat: a preset in one tap, or a window of your own. The day stays "any time" in the day strip. */
+function TimeDialog({ current, onApply, onClose }: { current: TimeWindow | null; onApply: (w: TimeWindow | null, how: 'preset' | 'custom' | 'clear') => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  const [from, setFrom] = useState(current?.from ?? '19:00');
+  const [to, setTo] = useState(current?.to ?? '21:00');
+  const on = (w: TimeWindow | null) => (w && current ? w.from === current.from && w.to === current.to : w === current);
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div ref={ref} tabIndex={-1} className="px dialog time-dialog" role="dialog" aria-modal="true" aria-labelledby="time-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="time-title">When do you want to eat?</h2>
+        <div className="chips" role="group" aria-label="Times">
+          <button className="chip" aria-pressed={on(null)} onClick={() => onApply(null, 'clear')}>
+            Any time
+          </button>
+          {TIME_PRESETS.map(([label, w]) => (
+            <button key={label} className="chip" aria-pressed={on(w)} onClick={() => onApply(w, 'preset')} title={formatTimeLabel(w)}>
+              {label} <small>{formatTimeLabel(w)}</small>
+            </button>
+          ))}
+        </div>
+        <h3>Your own window</h3>
+        <div className="time-range">
+          <label>
+            From{' '}
+            <select
+              value={from}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                if (e.target.value > to) setTo(e.target.value);
+              }}
+            >
+              {HALF_HOURS.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            To{' '}
+            <select
+              value={to}
+              onChange={(e) => {
+                setTo(e.target.value);
+                if (e.target.value < from) setFrom(e.target.value);
+              }}
+            >
+              {HALF_HOURS.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="time-actions">
+          <button className="btn primary" onClick={() => onApply({ from, to }, 'custom')}>
+            Show free tables
+          </button>
+          {current && (
+            <button className="btn" onClick={() => onApply(null, 'clear')}>
+              Clear
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Dialog({ kind, onKind, onClose }: { kind: 'about' | 'restaurants'; onKind: (k: DialogKind) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);

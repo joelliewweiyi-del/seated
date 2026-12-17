@@ -10,9 +10,9 @@ function withVa() {
   return va;
 }
 
-it('sends each of the 7 funnel events by name', () => {
+it('sends each of the 8 funnel events by name', () => {
   const va = withVa();
-  const names: TrackEvent[] = ['land', 'welcome_skip', 'welcome_done', 'search', 'card_open', 'book_tap', 'call_tap'];
+  const names: TrackEvent[] = ['land', 'welcome_skip', 'welcome_done', 'search', 'card_open', 'book_tap', 'call_tap', 'time_set'];
   for (const n of names) track(n);
   expect(va.mock.calls.map((c) => c[1].name)).toEqual(names);
   expect(va.mock.calls.every((c) => c[0] === 'event')).toBe(true);
