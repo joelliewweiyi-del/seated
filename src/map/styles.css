@@ -31,6 +31,10 @@ body,
   height: 100%;
   overflow: hidden;
 }
+html,
+body {
+  overscroll-behavior: none;
+}
 body {
   font-variant-numeric: tabular-nums;
   background: var(--water);
@@ -81,9 +85,17 @@ a {
   font-family: var(--px);
 }
 
+/* The page never pans or zooms under a thumb; scrolling panels still scroll (thumb fixes, 20 Dec 2026). */
 .app {
   position: fixed;
   inset: 0;
+  touch-action: none;
+}
+.rows,
+.card-scroll,
+.dialog,
+.hits {
+  touch-action: pan-y;
 }
 .map {
   position: absolute;
@@ -93,6 +105,9 @@ a {
   display: block;
   cursor: grab;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   image-rendering: pixelated;
 }
 

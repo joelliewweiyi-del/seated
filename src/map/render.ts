@@ -3,6 +3,7 @@
 import { World } from './world';
 import { BOAT_CELL, BOAT_REACH, BOAT_TICK_MS, boatAt, boatCells, boatsInView, projectBoats, type Boat, type BoatKind } from './boats';
 import { pixels, type Look } from './avatar';
+import { Gestures, type GestureHost } from './touch';
 
 export interface Marker {
   id: string;
@@ -44,8 +45,24 @@ export const DIM_INK = '#625d6b';
 const REVEAL_SIGN_MS = 140;
 const michelinMark = (m: Pick<Marker, 'michelin'>) => (!m.michelin ? null : m.michelin === 'bib' ? 'Bib' : '★'.repeat(Number(m.michelin)));
 
-/** Crisp zooms: at each one the chosen image level is shown at a whole multiple of its pixels. */
+/**
+ * Crisp zooms: at each one the chosen image level is shown at a whole multiple of its pixels. The buttons, the wheel and
+ * a double tap step between them; a pinch rests wherever the thumbs leave it (Joel, 20 Dec 2026), between them too.
+ */
 export const ZOOMS = [0.125, 0.25, 0.5, 1, 2, 3, 4];
+/**
+ * The crisp zoom `steps` away from z (steps is not 0). From between two steps, +1 is the one above and -1 the one below;
+ * a step within 5% of z counts as z itself, so a press never moves only a hair.
+ */
+export function stepZoom(z: number, steps: number): number {
+  const last = ZOOMS.length - 1;
+  if (steps > 0) {
+    const i = ZOOMS.findIndex((s) => s > z * 1.05);
+    return i === -1 ? ZOOMS[last]! : ZOOMS[Math.min(last, i + steps - 1)]!;
+  }
+  const i = ZOOMS.map((s) => s < z / 1.05).lastIndexOf(true);
+  return i === -1 ? ZOOMS[0]! : ZOOMS[Math.max(0, i + steps + 1)]!;
+}
 const MAX_IMAGES = 48;
 /** Bobbing in whole pixels: the selected sign, and your ring and lift. */
 const bobAt = (now: number) => Math.round(Math.sin(now / 260) * 1.5);
@@ -379,6 +396,7 @@ export class MapView {
   controls: Array<{ x: number; y: number; w: number; h: number }> = [];
   private home = { x: 0, y: 0, z: 0.5 };
   private wheelAcc = 0;
+  private gestures = new Gestures(this.gestureHost());
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -446,6 +464,7 @@ export class MapView {
     this.home = this.clamp({ x, y, z });
     this.cam = { ...this.home };
     this.target = null;
+    this.gestures.stop();
     this.dirty = true;
   }
 
@@ -458,6 +477,7 @@ export class MapView {
 
   /** Moves the camera smoothly. */
   flyTo(sx: number, sy: number, z = this.cam.z): void {
+    this.gestures.stop();
     this.target = this.clamp({ x: sx, y: sy, z });
     if (this.reducedMotion) {
       this.cam = { ...this.target };
@@ -486,11 +506,7 @@ export class MapView {
   }
 
   zoomBy(steps: number, at?: { x: number; y: number }): void {
-    const base = this.target?.z ?? this.cam.z;
-    let i = ZOOMS.findIndex((z) => z >= base - 1e-6);
-    if (i === -1) i = ZOOMS.length - 1;
-    const z = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + steps))]!;
-    this.zoomTo(z, at);
+    this.zoomTo(stepZoom(this.target?.z ?? this.cam.z, steps), at);
   }
 
   zoomTo(z: number, at?: { x: number; y: number }): void {
@@ -534,7 +550,7 @@ export class MapView {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
-    let moving = false;
+    let moving = this.gestures.step(dt);
     if (this.target) {
       const k = 1 - Math.pow(0.0008, dt);
       this.cam.x += (this.target.x - this.cam.x) * k;
@@ -1072,73 +1088,46 @@ export class MapView {
 
   private bindInput(): void {
     const el = this.canvas;
-    const pointers = new Map<number, { x: number; y: number }>();
-    let moved = 0;
-    let pinch: { d: number; z: number } | null = null;
+    const g = this.gestures;
     el.addEventListener('pointerdown', (e) => {
-      el.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      moved = 0;
+      // iOS Safari throws on some touch transitions; the gesture still works without capture.
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {}
       this.target = null;
-      if (pointers.size === 2) {
-        const [a, b] = [...pointers.values()];
-        pinch = { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), z: this.cam.z };
-      }
+      g.pointerDown(e);
     });
     el.addEventListener('pointermove', (e) => {
-      const prev = pointers.get(e.pointerId);
-      if (!prev) {
-        const id = this.hitAt(e.clientX, e.clientY);
-        if (id !== this.hovered) {
-          this.hovered = id;
-          el.style.cursor = id ? 'pointer' : 'grab';
-          this.dirty = true;
-        }
+      if (g.pointerMove(e)) {
+        el.style.cursor = 'grabbing';
         return;
       }
-      const dx = e.clientX - prev.x;
-      const dy = e.clientY - prev.y;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 2 && pinch) {
-        const [a, b] = [...pointers.values()];
-        const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-        this.cam.z = Math.max(ZOOMS[0]!, Math.min(ZOOMS.at(-1)!, (pinch.z * d) / pinch.d));
-        moved += 10;
-      } else {
-        this.cam = this.clamp({ x: this.cam.x - dx / this.cam.z, y: this.cam.y - dy / this.cam.z, z: this.cam.z });
-        moved += Math.abs(dx) + Math.abs(dy);
-      }
-      el.style.cursor = 'grabbing';
-      this.dirty = true;
-      this.onCamera(this.cam);
-    });
-    const up = (e: PointerEvent) => {
-      pointers.delete(e.pointerId);
-      if (pinch && pointers.size < 2) {
-        pinch = null;
-        // Settle on the nearest crisp zoom.
-        const near = ZOOMS.reduce((a, b) => (Math.abs(Math.log(b / this.cam.z)) < Math.abs(Math.log(a / this.cam.z)) ? b : a));
-        this.zoomTo(near);
-        return;
-      }
-      el.style.cursor = this.hovered ? 'pointer' : 'grab';
-      if (moved < 6 && e.type === 'pointerup') {
-        const id = this.hitAt(e.clientX, e.clientY);
-        if (id?.startsWith(CLUSTER)) {
-          this.zoomBy(1, { x: e.clientX, y: e.clientY });
-          return;
-        }
-        this.selected = id;
-        this.onSelect(id);
+      const id = this.hitAt(e.clientX, e.clientY);
+      if (id !== this.hovered) {
+        this.hovered = id;
+        el.style.cursor = id ? 'pointer' : 'grab';
         this.dirty = true;
       }
+    });
+    const up = (e: PointerEvent, cancelled: boolean) => {
+      g.pointerUp(e, cancelled);
+      if (!g.count) el.style.cursor = this.hovered ? 'pointer' : 'grab';
     };
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerup', (e) => up(e, false));
+    el.addEventListener('pointercancel', (e) => up(e, true));
+    // A dropped iOS touch can end with only this: never leave a phantom finger that turns the next drag into a pinch.
+    el.addEventListener('lostpointercapture', (e) => up(e, true));
+    window.addEventListener('blur', () => g.clear());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) g.clear();
+    });
+    // Safari's own pinch would zoom the whole page instead of the map.
+    for (const type of ['gesturestart', 'gesturechange']) el.addEventListener(type, (e) => e.preventDefault(), { passive: false });
     el.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
+        g.stop();
         // Trackpads send many small steps: add them up, one zoom step per notch.
         this.wheelAcc += e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
         if (Math.abs(this.wheelAcc) < 60) return;
@@ -1148,6 +1137,39 @@ export class MapView {
       { passive: false },
     );
     el.addEventListener('dblclick', (e) => this.zoomBy(1, { x: e.clientX, y: e.clientY }));
+  }
+
+  private gestureHost(): GestureHost {
+    const view = this;
+    return {
+      get cam() {
+        return view.cam;
+      },
+      get reducedMotion() {
+        return view.reducedMotion;
+      },
+      rect: () => view.canvas.getBoundingClientRect(),
+      clamp: (p) => view.clamp(p),
+      move: (p) => {
+        view.cam = p;
+        view.target = null;
+        view.dirty = true;
+        view.onCamera(view.cam);
+      },
+      tap: (x, y) => view.tap(x, y),
+    };
+  }
+
+  /** A tap on the map: a cluster zooms in one step, a sign opens, the ground closes the card. */
+  private tap(x: number, y: number): void {
+    const id = this.hitAt(x, y);
+    if (id?.startsWith(CLUSTER)) {
+      this.zoomBy(1, { x, y });
+      return;
+    }
+    this.selected = id;
+    this.onSelect(id);
+    this.dirty = true;
   }
 
   /** Keyboard panning, for people who do not use a mouse. */
