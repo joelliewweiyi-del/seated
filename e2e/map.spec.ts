@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 // The public map on the demo server: fake calendars, no request to any restaurant.
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/screens/map-${name}.png` });
@@ -645,6 +646,38 @@ test('badges are readable and "no tables online" never looks like fully booked',
   const full = page.locator('.key span', { hasText: 'fully booked' }).locator('.swatch');
   await expect(none).toHaveCSS('background-color', 'rgb(255, 250, 240)');
   await expect(full).toHaveCSS('background-color', 'rgb(224, 96, 76)');
+});
+
+// Joel, 21 Dec 2026: versioned waves, their notes folded shut inside How this works (data/releases.json).
+test("How this works: What's new shows the latest version, folded shut, and opens to every release", async ({ page, browser }) => {
+  const releases: { version: string; title: string; notes: string[] }[] = JSON.parse(readFileSync('data/releases.json', 'utf8'));
+  const latest = releases[0]!;
+  const check = async (p: Page, name: string) => {
+    await p.goto('/map/');
+    await p.locator('.topbar .about').click();
+    const news = p.locator('.dialog .whats-new');
+    await expect(news.locator('summary')).toHaveText(`What's new v${latest.version}`);
+    await expect(news.locator('li').first()).toBeHidden();
+    await news.locator('summary').click();
+    await expect(news.locator('section')).toHaveCount(releases.length);
+    await expect(news.locator('section').first()).toContainText(latest.title);
+    await expect(news.locator('li', { hasText: latest.notes[0]! })).toBeVisible();
+    // Nothing in the notes is wider than the dialog.
+    const wide = await news.evaluate((el) => [...el.querySelectorAll('*')].filter((c) => c.scrollWidth > c.clientWidth + 1).length);
+    expect(wide).toBe(0);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await p.locator('.dialog .btn', { hasText: 'For restaurants' }).scrollIntoViewIfNeeded();
+    await p.screenshot({ path: `test-results/screens/map-36${name}-whats-new.png` });
+  };
+  await check(page, '');
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await phone.addInitScript(() => {
+    localStorage.setItem('seated.map.you', JSON.stringify({ answers: {}, key: null, welcomed: true }));
+    localStorage.setItem('seated.map.hello', JSON.stringify({ seen: true }));
+    localStorage.setItem('seated.map.where', JSON.stringify({ asked: true }));
+  });
+  await check(phone, 'b-phone');
+  await phone.close();
 });
 
 // Joel, 23 Nov 2026: "that whole side panel ui/ux needs a serious pass". The list name and count share one line,

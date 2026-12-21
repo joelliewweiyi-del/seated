@@ -12,6 +12,7 @@ import { picksFor, Trouble, Welcome, YouPanel, type WelcomeStep } from './welcom
 import { useYou, type You } from './you';
 import { OUR_ART, World } from './world';
 import { track } from './track';
+import releases from '../../data/releases.json';
 
 const CONTACT = (import.meta.env.VITE_MAP_CONTACT as string | undefined) ?? '';
 const REFRESH_MS = 3 * 60_000;
@@ -1970,6 +1971,35 @@ function TimeDialog({ current, onApply, onClose }: { current: TimeWindow | null;
   );
 }
 
+/** The release notes from data/releases.json, folded shut inside How this works (Joel, 21 Dec 2026). */
+function WhatsNew() {
+  return (
+    <details className="whats-new">
+      <summary>
+        What's new <span className="ver">v{releases[0]!.version}</span>
+      </summary>
+      {releases.map((r) => (
+        <section key={r.version}>
+          <h4>
+            <span className="ver">v{r.version}</span> <time dateTime={r.date}>{releaseDate(r.date)}</time>
+          </h4>
+          <p className="title">{r.title}</p>
+          <ul>
+            {r.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </details>
+  );
+}
+
+function releaseDate(d: string): string {
+  const [y, m, day] = d.split('-').map(Number);
+  return `${day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m! - 1]} ${y}`;
+}
+
 function Dialog({ kind, onKind, onClose }: { kind: 'about' | 'restaurants'; onKind: (k: DialogKind) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus(), [kind]);
@@ -2032,6 +2062,7 @@ function Dialog({ kind, onKind, onClose }: { kind: 'about' | 'restaurants'; onKi
               your lists, tied to a key only you hold: no email, no password, no tracking. Lists you share in Community show your character's
               name. Delete your character any time under You (top right); its lists go with it.
             </p>
+            <WhatsNew />
             <button className="btn" onClick={() => onKind('restaurants')}>
               For restaurants
             </button>
