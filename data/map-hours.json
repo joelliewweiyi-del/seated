@@ -288,6 +288,16 @@
       ],
       "from": "osm:node/2743728350"
     },
+    "christiaan-smit": {
+      "open": [
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://www.gault-millau.nl/en/restaurants/christiaan-smit-amsterdam"
+    },
     "ciel-bleu": {
       "open": [
         "Tu",

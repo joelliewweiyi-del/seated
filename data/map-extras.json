@@ -474,6 +474,27 @@
    ],
    "note": "Site is a greeting and navigation only. Search snippets (not read) mention a one-star vegetarian tasting menu; not used. Price: The five-course tasting is €82.50, with a three-course Theatre menu at €52.50 for an early seat. (list updated 20 Jun 2026)"
   },
+  "christiaan-smit": {
+   "brunch": [],
+   "lunch": true,
+   "price": {
+    "low": 55,
+    "high": 74
+   },
+   "level": 3,
+   "vibe": [
+    "intimate",
+    "seasonal",
+    "French",
+    "great cellar"
+   ],
+   "sources": [
+    "https://www.gault-millau.nl/en/restaurants/christiaan-smit-amsterdam",
+    "https://www.yourlittleblackbook.me/en/christiaan-smit-amsterdam/",
+    "https://www.enprimeurclub.com/restaurants/christiaan-smit-amsterdam-restaurant"
+   ],
+   "note": "Added 21 Dec 2026. Gault&Millau: set menus of 3 courses 55, 4 courses 65, 5 courses 74; Saturday lunch and dinner, Wednesday to Friday dinner. Tebi's calendar is also open on Tuesdays. Own site shows only its name and one line."
+  },
   "ciel-bleu": {
    "brunch": [],
    "lunch": false,

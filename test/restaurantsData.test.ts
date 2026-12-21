@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { censusTargets } from '../src/server/census';
 import { Store } from '../src/server/db';
@@ -20,6 +21,17 @@ describe('data/restaurants.json (Dec 2026 moves)', () => {
       expect(r?.platformUid, id).toMatch(/^\d+_[0-9a-f]{64}$/);
       expect(targets.has(id), id).toBe(true);
     }
+  });
+
+  it('reads Christiaan Smit on Tebi in the census, placed on the map in Seated curated (Joel, 21 Dec 2026)', () => {
+    const r = rows.get('christiaan-smit');
+    expect(r?.platform).toBe('tebi');
+    expect(r?.platformUid).toMatch(/^\d+_[0-9a-f]{64}$/);
+    expect(targets.has('christiaan-smit')).toBe(true);
+    const places = JSON.parse(readFileSync('data/map-places.json', 'utf8')) as Record<string, unknown>;
+    const guides = JSON.parse(readFileSync('data/map-guides.json', 'utf8')) as { picks: Record<string, string[]> };
+    expect(places['christiaan-smit']).toBeDefined();
+    expect(guides.picks.seated).toContain('christiaan-smit');
   });
 
   it('keeps Meneer de Wit Heeft Honger out of the census: no system Seated can read', () => {

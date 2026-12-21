@@ -616,6 +616,15 @@
     "hotWhy": "Michelin star 2025; “often you must book months ahead”"
   },
   {
+    "id": "christiaan-smit",
+    "name": "Christiaan Smit",
+    "platform": "tebi",
+    "platformUid": "675856_43e7d4507a13d1d8b7cf51bbeaa9292aed22aa84750257a12cf02d347a471ce8",
+    "website": "https://christiaansmit.amsterdam/",
+    "city": "Amsterdam",
+    "address": "Prinsenstraat 20, 1015 DD Amsterdam"
+  },
+  {
     "id": "ciel-bleu",
     "name": "Ciel Bleu",
     "platform": "tablecheck",

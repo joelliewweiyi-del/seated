@@ -327,6 +327,14 @@
   "source": "list",
   "roof": 19
  },
+ "christiaan-smit": {
+  "lat": 52.37792,
+  "lng": 4.88691,
+  "area": "Grachtengordel",
+  "kind": "bistro",
+  "source": "list",
+  "roof": 15
+ },
  "ciel-bleu": {
   "lat": 52.348585,
   "lng": 4.893625,

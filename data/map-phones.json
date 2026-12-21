@@ -123,6 +123,13 @@
       "from": "https://choux.nl/",
       "osm": "same"
     },
+    "christiaan-smit": {
+      "phone": "+31208028028",
+      "from": "https://www.gault-millau.nl/en/restaurants/christiaan-smit-amsterdam",
+      "osm": null,
+      "fixed": true,
+      "note": "Its own site (a script-drawn page) shows no number; Gault&Millau and En Primeur Club both give 020 802 8028 (21 Dec 2026)."
+    },
     "ciel-bleu": {
       "phone": "+31206788300",
       "from": "https://www.cielbleu.nl/",
