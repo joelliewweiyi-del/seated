@@ -3,7 +3,7 @@ import { useAiSearch, type AiSearch } from './aiSearch';
 import { ago, badgeStyle, codeOn, dateAt, dayIndex, dayLabel, formatTimeLabel, formatTimeParam, freeTimes, linkAt, loadData, opensOn, parseTimeWindow, phoneWords, STATUS_COLOUR, STATUS_WORD, statusOf, timeSpan, weekday, windowFit, type MapData, type MapRestaurant, type Status, type TimeWindow, type WindowFit } from './data';
 import { MapView, ZOOMS, type Marker } from './render';
 import { drawRoom, ROOM_H, ROOM_W } from './room';
-import { KIND_WORD, Marks, metres, michelinWords, useRemembered, bike } from './marks';
+import { KIND_WORD, Marks, matches, metres, michelinWords, useRemembered, bike } from './marks';
 import { Host, Nudge, Picker, type ListChoice } from './picker';
 import type { SeatedList } from './api';
 import { Avatar, cleanLook, type Look } from './avatar';
@@ -880,12 +880,6 @@ function nextOpenDay(data: MapData, day: string, shown: (r: MapRestaurant) => bo
 function firstFree(r: MapRestaurant, data: MapData, day: string): string | null {
   const i = r.d.indexOf('o', dayIndex(data, day) + 1);
   return i < 0 ? null : dateAt(data, i);
-}
-
-/** Search: name, area, kind of food or MICHELIN distinction. */
-function matches(r: MapRestaurant, q: string): boolean {
-  const hay = [r.name, r.area, KIND_WORD[r.kind] ?? '', michelinWords(r) ?? ''].join(' ').toLowerCase();
-  return q.split(/\s+/).every((w) => hay.includes(w));
 }
 
 function Mark() {

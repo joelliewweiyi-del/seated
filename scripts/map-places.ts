@@ -1,18 +1,23 @@
 // Places every Amsterdam restaurant on the public map. Writes data/map-places.json: { id: { lat, lng, area, kind } }.
 //   npx tsx scripts/map-places.ts            only restaurants not placed yet
 //   npx tsx scripts/map-places.ts --all      place everything again
-// Sources, in order: the address in data/restaurants.json, an address on the restaurant's own website, then
-// OpenStreetMap by name. Addresses go to PDOK Locatieserver (the Dutch government geocoder, free, no key).
+//   npx tsx scripts/map-places.ts --google   Google Places first (also on when GOOGLE_MAPS_API_KEY is set)
+// Sources, in order: Google Places when on (only a hit that is the restaurant itself, see google-places.ts), the
+// address in data/restaurants.json, an address on the restaurant's own website, then OpenStreetMap by name.
+// Addresses go to PDOK Locatieserver (the Dutch government geocoder, free, no key). Google's key
+// (bara-dev/google-maps-bara-demo) allows 100 searches a day: --all with --google needs two days.
 // One request at a time with a pause between them. It never calls a booking system.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadCuratedRestaurants } from '../src/server/restaurants.js';
 import type { Place } from '../src/server/mapData.js';
 import { wgsToRd } from '../src/shared/rd.js';
+import { googleKey, googlePlace } from './google-places.js';
 
 const OUT = 'data/map-places.json';
 const UA = 'Seated-map/0.1 (one-off geocoding for a restaurant map)';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const all = process.argv.includes('--all');
+let google = process.argv.includes('--google') || !!process.env.GOOGLE_MAPS_API_KEY ? await googleKey() : null;
 
 /** The room the map draws inside. Set by hand from what each place is; anything else is a bistro. */
 const KIND: Record<string, string> = {
@@ -39,30 +44,35 @@ const KIND: Record<string, string> = {
   'wils-bakery-cafe': 'cafe', 'bon-burger': 'brasserie', 'bon-burger-noord': 'brasserie',
 };
 
-/** Addresses read by hand where neither the list nor the website gave one (Nov 2026). */
+/** Addresses read by hand where neither the list nor the website gave one (Nov 2026; nNea, Kamer, Goudfazant and
+ *  September checked against Google Maps and their own sites or OpenStreetMap, Dec 2026). */
 const MANUAL: Record<string, string> = {
   blauw: 'Amstelveenseweg 158, 1075 XN Amsterdam',
   'ciel-bleu': 'Ferdinand Bolstraat 333, 1072 LH Amsterdam',
   gartine: 'Taksteeg 7, 1012 PB Amsterdam',
-  'hotel-de-goudfazant': 'Aambeeldstraat 10, 1021 KB Amsterdam',
-  nnea: 'Martelaarsgracht 18, 1012 TR Amsterdam',
-  'kamer-bar': 'Westerstraat 1, 1015 LT Amsterdam',
+  'hotel-de-goudfazant': 'Aambeeldstraat 30, 1021 KB Amsterdam',
+  nnea: 'Bilderdijkstraat 92, 1053 KX Amsterdam',
+  'kamer-bar': 'Westerstraat 266, 1015 MT Amsterdam',
+  september: 'Baffinstraat 1, 1057 SV Amsterdam',
   gitane: 'Jan Pieter Heijestraat 146, 1054 MK Amsterdam',
-  'restobar-massalia': 'Beukenplein 21, 1092 BB Amsterdam',
+  'restobar-massalia': 'Beukenplein 21, 1092 BB Amsterdam', // their own site; Google says 17 (13 m away, Dec 2026)
   tacite: 'Cornelis Krusemanstraat 15, 1075 NB Amsterdam',
   roef: 'Middenweg 35, 1098 AB Amsterdam',
   tsunarie: 'Van Woustraat 3, Amsterdam',
   salmuera: 'Rozengracht 106, 1016 NH Amsterdam',
 };
 
-/** Vuurtoreneiland is an island in the IJmeer with no street address: the lighthouse itself. */
+/** Vuurtoreneiland is an island in the IJmeer with no street address: Google's pin of the restaurant. */
 const FIXED: Record<string, { lat: number; lng: number; area: string }> = {
-  vuurtoreneiland: { lat: 52.3806, lng: 5.0189, area: 'IJmeer' }, // middle of the island's outline in OpenStreetMap
+  vuurtoreneiland: { lat: 52.372536, lng: 5.013822, area: 'IJmeer' }, // the restaurant on the island, Google Maps (Dec 2026)
   // In the Van Gendt Hallen on Oostenburg; no house number published yet (Nov 2026).
   motief: { lat: 52.3718, lng: 4.9275, area: 'Oostenburg' },
-  // Only the postcode is public (1057 SV, Baffinstraat).
-  september: { lat: 52.3686, lng: 4.8543, area: 'De Baarsjes' },
+  // Gebouw 024A on the Marineterrein, Google Maps (Dec 2026): PDOK puts Kattenburgerstraat 5 at the terrain's middle, 439 m off.
+  scheepskameel: { lat: 52.375575, lng: 4.91436, area: 'Oostelijke Eilanden/Kadijken' },
 };
+
+/** Areas by hand where PDOK's name is not the one people use. */
+const AREA: Record<string, string> = { september: 'De Baarsjes' }; // PDOK: "Hoofdweg e.o."
 
 interface PdokDoc {
   centroide_ll?: string;
@@ -135,7 +145,17 @@ for (const r of loadCuratedRestaurants().filter((x) => x.city === 'Amsterdam')) 
   ];
   let hit: Awaited<ReturnType<typeof pdok>> = null;
   let source = '';
-  for (const [s, q] of tries) {
+  if (google) {
+    const g = await googlePlace(r, google);
+    if (g === 'quota') {
+      console.log('?  Google: daily quota used up; PDOK and OpenStreetMap for the rest of this run');
+      google = null;
+    } else if (g) {
+      hit = { ...g, area: await reverseArea(g.lat, g.lng) };
+      source = 'google';
+    }
+  }
+  for (const [s, q] of hit ? [] : tries) {
     if (q && (hit = await pdok(q))) {
       source = s;
       break;
@@ -154,7 +174,7 @@ for (const r of loadCuratedRestaurants().filter((x) => x.city === 'Amsterdam')) 
     console.log(`?  ${r.name}: not placed`);
     continue;
   }
-  places[r.id] = { lat: Number(hit.lat.toFixed(6)), lng: Number(hit.lng.toFixed(6)), area: hit.area, kind, source };
+  places[r.id] = { lat: Number(hit.lat.toFixed(6)), lng: Number(hit.lng.toFixed(6)), area: AREA[r.id] ?? hit.area, kind, source };
   console.log(`ok ${r.name.padEnd(28)} ${hit.area.padEnd(22)} ${source}`);
 }
 /** Metres from a point to a polygon's outline, 0 inside it (RD New coordinates). */

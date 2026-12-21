@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 // Where you are (Joel, 15 Nov 2026; on load since 20 Nov 2026): the map flies to you as it opens, your character stands
 // where you are, and Near me lists what is closest first.
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/screens/map-${name}.png` });
-const CHOUX = { latitude: 52.377548, longitude: 4.907157 }; // data/map-places.json (Graham's Kitchen until it left Seated curated, 17 Nov 2026)
+const CHOUX = { latitude: 52.377598, longitude: 4.907225 }; // data/map-places.json (Graham's Kitchen until it left Seated curated, 17 Nov 2026)
 
 async function visitor(browser: Browser, opts: { phone?: boolean } = {}): Promise<Page> {
   const ctx = await browser.newContext({

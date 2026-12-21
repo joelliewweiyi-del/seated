@@ -15,6 +15,22 @@ describe('the names the add field finds', () => {
     expect(names('  rijks ')).toEqual(['RIJKS®']);
   });
 
+  // Same loose reading as the map's search (21 Dec 2026): "Christian" found Christiaan Smit on the map, not here.
+  it('finds a name typed with one letter of a double', () => {
+    expect(namesFor('christian', [r('christiaan-smit', 'Christiaan Smit')], new Set()).map((x) => x.id)).toEqual(['christiaan-smit']);
+    expect(names('kortekas')).toEqual(['Kaagman & Kortekaas']);
+  });
+
+  // e2e/you.spec.ts typed "zzzz" and found Zoldering and Euro Pizza when any run collapsed to one letter.
+  it('collapses only a pair, never a longer run', () => {
+    const z = [r('zoldering', 'Zoldering'), r('euro-pizza', 'Euro Pizza')];
+    expect(namesFor('zzzz', z, new Set())).toEqual([]);
+    expect(namesFor('christian smit', [r('christiaan-smit', 'Christiaan Smit')], new Set()).map((x) => x.id)).toEqual(['christiaan-smit']);
+    expect(names('kortekas')).toEqual(['Kaagman & Kortekaas']);
+    expect(names('cafe')).toEqual(['Café Binnenvisser']);
+    expect(names('elan')).toEqual(['Élan']);
+  });
+
   it('puts a name that starts with the letters before one that only holds them', () => {
     expect(names('ka')).toEqual(['Kaagman & Kortekaas', 'De Kas']);
   });

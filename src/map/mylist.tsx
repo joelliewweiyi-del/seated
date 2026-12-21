@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, type Look } from './avatar';
 import { STATUS_COLOUR, type MapRestaurant, type Status } from './data';
-import { KIND_WORD } from './marks';
+import { KIND_WORD, loose as fold } from './marks';
 
 interface MyListProps {
   look: Look | null;
@@ -22,9 +22,6 @@ interface MyListProps {
   /** Show the list on the map. */
   onShow: () => void;
 }
-
-/** Lower case without accents, so "elan" finds Élan and "cafe" finds Café. */
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** The restaurants a typed name finds that are not on the list yet: names that start with it first. */
 export function namesFor(q: string, restaurants: MapRestaurant[], on: Set<string>, n = 6): MapRestaurant[] {

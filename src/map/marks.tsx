@@ -27,6 +27,15 @@ export function michelinWords(r: Pick<MapRestaurant, 'michelin'>): string | null
   return r.michelin === 'bib' ? 'Bib Gourmand' : `${r.michelin} MICHELIN Star${r.michelin === '1' ? '' : 's'}`;
 }
 
+/** Lower case, no accents, no doubled letters: "Café", "cafe" and "Christiaan", "christian" read the same. */
+export const loose = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/([a-z])\1+/g, (m, c: string) => (m.length === 2 ? c : m));
+
+/** Search: name, area, kind of food or MICHELIN distinction; every typed word must be in one of them. */
+export function matches(r: Pick<MapRestaurant, 'name' | 'area' | 'kind' | 'michelin'>, q: string): boolean {
+  const hay = loose([r.name, r.area, KIND_WORD[r.kind] ?? '', michelinWords(r) ?? ''].join(' '));
+  return loose(q).split(/\s+/).every((w) => hay.includes(w));
+}
+
 function Flame() {
   return (
     <svg className="mk-flame" viewBox="0 0 5 7" shapeRendering="crispEdges" aria-hidden="true">
