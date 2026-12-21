@@ -4,6 +4,7 @@ import { World } from './world';
 import { BOAT_CELL, BOAT_REACH, BOAT_TICK_MS, boatAt, boatCells, boatsInView, projectBoats, type Boat, type BoatKind } from './boats';
 import { pixels, type Look } from './avatar';
 import { Gestures, type GestureHost } from './touch';
+import { layoutSigns, signHits, tabRect, type Spot } from './signLayout';
 
 export interface Marker {
   id: string;
@@ -28,8 +29,7 @@ export interface Marker {
 }
 
 const MICHELIN_RED = '#b8322a';
-/** Pins whose boxes come closer than this (screen pixels) merge into one numbered pin; its hit id starts with CLUSTER. */
-const CLUSTER_GAP = 2;
+/** Hit ids of numbered pins and +n tabs start with this: a tap zooms in one step there. */
 const CLUSTER = 'cluster:';
 /** Sign colours, three tiers (test/mapHierarchy.test.ts keeps every text pair at 4.5:1 or more). */
 export const INK = '#2b2733';
@@ -887,81 +887,81 @@ export class MapView {
   private drawMarkers(ctx: CanvasRenderingContext2D, toX: (x: number) => number, toY: (y: number) => number, W: number, H: number, now: number): void {
     this.hits = [];
     const z = this.cam.z;
-    // The zoom buttons count as placed: a name that would cover them shrinks to a pin.
-    const placed: Array<{ x: number; y: number; w: number; h: number }> = this.controls.map((c) => ({ ...c }));
-    const overlaps = (r: { x: number; y: number; w: number; h: number }) =>
-      placed.some((o) => r.x < o.x + o.w + 2 && r.x + r.w + 2 > o.x && r.y < o.y + o.h + 2 && r.y + r.h + 2 > o.y);
-    const order = [...this.markers].sort((a, b) => {
-      const pa = a.id === this.selected ? 1e9 : a.id === this.hovered ? 1e8 : a.rank;
-      const pb = b.id === this.selected ? 1e9 : b.id === this.hovered ? 1e8 : b.rank;
-      return pb - pa;
-    });
-    const drawn: Array<{ m: Marker; x: number; y: number; full: boolean }> = [];
-    for (const m of order) {
+    const spots: Array<Spot<Marker>> = [];
+    for (const m of this.markers) {
       const x = this.snap(toX(m.ax));
       const y = this.snap(toY(m.ay));
       if (x < -120 || y < -60 || x > W + 120 || y > H + 60) continue;
-      // Names from the city view in; zoomed further out only free places keep theirs. Crowded names shrink to pins.
-      const showName = m.id === this.selected || m.id === this.hovered || (!m.pin && (z >= 0.25 || (z >= 0.125 && m.rank >= 300)));
-      const full = showName;
-      ctx.font = '600 13px "Pixelify Sans", ui-monospace, monospace';
-      const label = full ? `${m.name} ${michelinMark(m) ?? ''}  ${m.badge}` : m.badge;
-      const tw = Math.ceil(ctx.measureText(label).width);
-      const bw = full ? tw + 26 : Math.max(22, tw + 18);
-      // The board drawSign draws (top = y - 32), so the clear-of-panels margin holds for what is drawn.
-      const rect = { x: x - bw / 2, y: y - 32, w: bw, h: 22 };
-      const s = this.safe;
-      const clipped = rect.x < s.left + 4 || rect.y < s.top + 4 || rect.x + rect.w > W - s.right - 4 || rect.y + rect.h + 10 > H - s.bottom;
-      if (y < s.top || y > H - s.bottom + 20 || x < s.left || x > W - s.right) {
-        if (m.id !== this.selected) continue; // under a panel: not drawn at all
-      }
-      if (full && (overlaps(rect) || clipped) && m.id !== this.selected && m.id !== this.hovered) {
-        drawn.push({ m, x, y, full: false });
-        continue;
-      }
-      placed.push(rect);
-      drawn.push({ m, x, y, full });
+      spots.push({ m, x, y });
     }
-    // Pins whose drawn boxes (stud, plus its MICHELIN tag) touch merge into one numbered pin (judge, 19 Nov 2026: pins
-    // and star tags stacked on each other read as nameless dots); a tap on it zooms in one step there. The selected and
-    // hovered places always keep their own.
-    const box = (d: { m: Marker; x: number; y: number }) => {
-      const tag = d.m.michelin && !d.m.dim ? this.michelinWidth(ctx, d.m, true) + 1 : 0;
-      return { x0: d.x - 7, x1: d.x + 7 + tag, y0: d.y - 23, y1: d.y };
-    };
-    const touch = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) =>
-      a.x0 < b.x1 + CLUSTER_GAP && b.x0 < a.x1 + CLUSTER_GAP && a.y0 < b.y1 + CLUSTER_GAP && b.y0 < a.y1 + CLUSTER_GAP;
-    const loose = drawn.filter((d) => !d.full && d.m.id !== this.selected && d.m.id !== this.hovered);
-    const boxes = new Map(loose.map((d) => [d, box(d)]));
-    // Union-find over touching pairs, so a chain of touching pins becomes one group.
-    const root = loose.map((_, i) => i);
-    const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i]!)));
-    for (let i = 0; i < loose.length; i++)
-      for (let j = i + 1; j < loose.length; j++) if (touch(boxes.get(loose[i]!)!, boxes.get(loose[j]!)!)) root[find(i)] = find(j);
-    const byRoot = new Map<number, typeof loose>();
-    loose.forEach((d, i) => byRoot.set(find(i), [...(byRoot.get(find(i)) ?? []), d]));
-    const merged = [...byRoot.values()]
-      .filter((ms) => ms.length > 1)
-      .map((ms) => ({
-        n: ms.length,
-        x: Math.round(ms.reduce((t, d) => t + d.x, 0) / ms.length),
-        y: Math.round(ms.reduce((t, d) => t + d.y, 0) / ms.length),
-        members: ms,
-      }));
-    // A numbered pin under the zoom buttons is not drawn, like a sign under a panel (judge, 19 Nov 2026).
-    const underControls = (g: { x: number; y: number }) =>
-      this.controls.some((c) => g.x - 12 < c.x + c.w + 2 && g.x + 12 > c.x - 2 && g.y - 25 < c.y + c.h + 2 && g.y > c.y - 2);
-    const inGroup = new Set(merged.flatMap((g) => g.members));
-    merged.splice(0, merged.length, ...merged.filter((g) => !underControls(g)));
-    const solo = drawn.filter((d) => !inGroup.has(d));
-    ctx.canvas.dataset.clusters = JSON.stringify(merged.map((g) => [g.x, g.y, g.n])); // read by e2e/map.spec.ts
+    // Where every sign stands (signLayout.ts): a board in a free slot, a pin, a numbered pin, or a +n on the board over it.
+    const L = layoutSigns(spots, {
+      z, W, H,
+      safe: this.safe,
+      controls: this.controls,
+      selected: this.selected,
+      hovered: this.hovered,
+      width: (m) => this.measureSign(ctx, m).w,
+      tag: (m) => (m.michelin && !m.dim ? this.michelinWidth(ctx, m, true) + 1 : 0),
+    });
+    // Read by e2e/map.spec.ts.
+    ctx.canvas.dataset.clusters = JSON.stringify(L.clusters.map((g) => [g.x, g.y, g.n]));
+    ctx.canvas.dataset.signs = JSON.stringify({
+      boards: L.boards.map((b) => [b.d.m.id, b.left, b.top, b.w, b.h, b.folded]),
+      pins: L.pins.map((d) => [d.m.id, d.x, d.y]),
+    });
     ctx.canvas.dataset.zoom = String(z);
-    // Draw back to front: low-ranked dots first, then the numbered pins (over a neighbour's dot, so a tap on one reaches
-    // it), then named signs, the selected sign last.
-    const back = solo.reverse();
-    for (const d of back) if (!d.full) this.drawSign(ctx, d.m, d.x, d.y, false, now, W - this.safe.right - 4);
-    for (const g of merged) this.drawCluster(ctx, g.x, g.y, g.n);
-    for (const d of back) if (d.full) this.drawSign(ctx, d.m, d.x, d.y, true, now, W - this.safe.right - 4);
+    // Draw back to front: pins, numbered pins, boards (higher ones first, so their posts pass behind lower boards; the
+    // hovered and selected last), then the +n tabs. Taps go to the top of a different stack: boards, then pins, numbered
+    // pins and tabs, then the hovered and the selected sign, so a board's post never steals a neighbour's pin.
+    const right = W - this.safe.right - 4;
+    const grab = (draw: () => void) => {
+      const n = this.hits.length;
+      draw();
+      return this.hits.splice(n);
+    };
+    const pinHits = grab(() => {
+      for (const d of L.pins) this.drawSign(ctx, d.m, d.x, d.y, null, now, right);
+    });
+    const clusterHits = grab(() => {
+      for (const g of L.clusters) this.drawCluster(ctx, g.x, g.y, g.n);
+    });
+    const boardHits: typeof this.hits = [];
+    const hovHits: typeof this.hits = [];
+    const selHits: typeof this.hits = [];
+    for (const b of L.boards) {
+      const hits = grab(() => this.drawSign(ctx, b.d.m, b.d.x, b.d.y, b, now, right));
+      (b.d.m.id === this.selected ? selHits : b.d.m.id === this.hovered ? hovHits : boardHits).push(...hits);
+    }
+    const tabHits = grab(() => {
+      for (const b of L.boards) if (b.folded) this.drawTab(ctx, b);
+    });
+    this.hits = [...boardHits, ...pinHits, ...clusterHits, ...tabHits, ...hovHits, ...selHits];
+  }
+
+  /** The board's width, for the layout and for paintSign alike, so the slot and the drawn board are the same pixels. */
+  private measureSign(ctx: CanvasRenderingContext2D, m: Marker): { nw: number; mw: number; bw: number; w: number } {
+    ctx.font = '600 13px "Pixelify Sans", ui-monospace, monospace';
+    const nw = Math.ceil(ctx.measureText(m.name).width);
+    ctx.font = '500 12px "Pixelify Sans", ui-monospace, monospace';
+    const bw = Math.ceil(ctx.measureText(m.badge).width) + 10;
+    const mw = m.michelin ? this.michelinWidth(ctx, m) + 4 : 0;
+    return { nw, mw, bw, w: nw + mw + bw + 20 };
+  }
+
+  /** "+n" on a board's corner: places hidden under it. A tap zooms in one step there, like a numbered pin. */
+  private drawTab(ctx: CanvasRenderingContext2D, b: { left: number; top: number; w: number; folded: number; foldedAt: { x: number; y: number } | null }): void {
+    const label = `+${b.folded}`;
+    ctx.font = '700 11px "Pixelify Sans", ui-monospace, monospace';
+    const r = tabRect(b, Math.ceil(ctx.measureText(label).width) + 8);
+    pxBox(ctx, r.x, r.y, r.w, r.h, INK, '#fffaf0');
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 1);
+    ctx.textAlign = 'start';
+    const at = b.foldedAt ?? { x: Math.round(r.x + r.w / 2), y: r.y + r.h };
+    this.hits.push({ id: `${CLUSTER}${at.x},${at.y}`, ...r });
   }
 
   /** A numbered pin for places too close to tell apart at this zoom. */
@@ -996,24 +996,25 @@ export class MapView {
     ctx.fillText(michelinMark(m)!, x + (small ? 3 : 5), y + h / 2 + 1);
   }
 
-  /** `right`: the screen x a pin's MICHELIN tag must stay left of (the screen edge or a panel). */
-  private drawSign(ctx: CanvasRenderingContext2D, m: Marker, x: number, y: number, full: boolean, now: number, right: number): void {
+  /** `board`: where the named board stands (signLayout.ts), null for a pin. `right`: the screen x a pin's MICHELIN tag must stay left of. */
+  private drawSign(ctx: CanvasRenderingContext2D, m: Marker, x: number, y: number, board: Slot | null, now: number, right: number): void {
     // In a reveal the sign fades in and rises into place in whole pixels; its hit box is there from the first frame.
     const p = this.revealed(m.id, now);
-    if (p >= 1) return this.paintSign(ctx, m, x, y, full, now, right);
+    if (p >= 1) return this.paintSign(ctx, m, x, y, board, now, right);
     ctx.globalAlpha = 0.15 + 0.85 * p;
     try {
-      this.paintSign(ctx, m, x, y + Math.round((1 - p) * 6), full, now, right);
+      const dy = Math.round((1 - p) * 6);
+      this.paintSign(ctx, m, x, y + dy, board && { ...board, top: board.top + dy }, now, right);
     } finally {
       ctx.globalAlpha = 1;
     }
   }
 
-  private paintSign(ctx: CanvasRenderingContext2D, m: Marker, x: number, y: number, full: boolean, now: number, right: number): void {
+  private paintSign(ctx: CanvasRenderingContext2D, m: Marker, x: number, y: number, board: Slot | null, now: number, right: number): void {
     const sel = m.id === this.selected;
     const hov = m.id === this.hovered;
     const ink = INK;
-    if (!full) {
+    if (!board) {
       // A small pin: a coloured stud on a post. A pin with no free table is one pixel smaller; its hit box is not.
       const r = sel || hov ? 6 : m.open ? 5 : 4;
       ctx.fillStyle = ink;
@@ -1030,20 +1031,16 @@ export class MapView {
       this.hits.push({ id: m.id, x: x - 9, y: y - 20, w: 18, h: 22 });
       return;
     }
-    ctx.font = '600 13px "Pixelify Sans", ui-monospace, monospace';
     const name = m.name;
-    const nw = Math.ceil(ctx.measureText(name).width);
-    ctx.font = '500 12px "Pixelify Sans", ui-monospace, monospace';
-    const bw = Math.ceil(ctx.measureText(m.badge).width) + 10;
-    const mw = m.michelin ? this.michelinWidth(ctx, m) + 4 : 0;
-    const w = nw + mw + bw + 20;
-    const h = 22;
+    const { nw, mw, bw, w } = this.measureSign(ctx, m);
+    const h = board.h;
     const bob = sel && !this.reducedMotion ? bobAt(now) : 0;
-    const left = Math.round(x - w / 2);
-    const top = y - 32 + bob;
-    // Post and shadow.
+    // The slot the layout chose: centred over the post, hung to one side, or lifted above a neighbour.
+    const left = board.left;
+    const top = board.top + bob;
+    // Post (from the board down to the roof) and shadow.
     ctx.fillStyle = ink;
-    ctx.fillRect(x - 1, top + h, 2, 10 - bob);
+    ctx.fillRect(x - 1, top + h, 2, Math.max(0, y - (top + h)));
     ctx.fillStyle = '#2b273340';
     ctx.fillRect(left + 2, top + 3, w, h);
     // Board with notched corners.
@@ -1070,7 +1067,10 @@ export class MapView {
       ctx.lineWidth = 2;
       ctx.strokeRect(left - 3, top - 3, w + 6, h + 6);
     }
-    this.hits.push({ id: m.id, x: left, y: top, w, h: h + 10 });
+    // The board and a narrow column along its post: the ground under the board's ends stays free for a neighbour's pin.
+    for (const r of signHits(x, y, { left, top, w, h })) this.hits.push({ id: m.id, ...r });
+    // The hovered sign keeps the foot its pin had, so a pointer there does not flicker between pin and board.
+    if (hov) this.hits.push({ id: m.id, x: x - 9, y: y - 20, w: 18, h: 22 });
   }
 
   // ── input ────────────────────────────────────────────────────────────────
@@ -1164,7 +1164,9 @@ export class MapView {
   private tap(x: number, y: number): void {
     const id = this.hitAt(x, y);
     if (id?.startsWith(CLUSTER)) {
-      this.zoomBy(1, { x, y });
+      // Zoom in on the places themselves (a +n tab sits on a board's corner, away from the pins it hides).
+      const [cx, cy] = id.slice(CLUSTER.length).split(',').map(Number);
+      this.zoomBy(1, Number.isFinite(cx) && Number.isFinite(cy) ? { x: cx!, y: cy! } : { x, y });
       return;
     }
     this.selected = id;
@@ -1178,6 +1180,8 @@ export class MapView {
     this.flyTo((this.target?.x ?? this.cam.x) + dx / z, (this.target?.y ?? this.cam.y) + dy / z, z);
   }
 }
+
+type Slot = { left: number; top: number; h: number };
 
 function pxCircle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, colour: string): void {
   ctx.fillStyle = colour;

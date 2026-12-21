@@ -1186,3 +1186,50 @@ test('on a phone a window of your own fits beside the count on one line, and the
   await phone.screenshot({ path: 'test-results/screens/map-35b-phone-time.png' });
   await phone.close();
 });
+
+test('next-door places both keep a board near in, and a tap on the lower-ranked one opens it (Prinsenstraat, 21 Dec 2026)', async ({ browser }) => {
+  // Café de Klepel and Christiaan Smit stand 10.5 world pixels apart: before, one board buried the other's pin.
+  type Signs = { boards: Array<[string, number, number, number, number, number]>; pins: Array<[string, number, number]> };
+  const ids = ['cafe-de-klepel', 'christiaan-smit'];
+  for (const phone of [false, true]) {
+    const page = await browser.newPage(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+      localStorage.setItem('seated.map.you', JSON.stringify({ answers: {}, key: null, welcomed: true }));
+      localStorage.setItem('seated.map.hello', JSON.stringify({ seen: true }));
+      localStorage.setItem('seated.map.where', JSON.stringify({ asked: true }));
+    });
+    await page.goto('/map/');
+    await settled(page);
+    const canvas = page.locator('canvas.map');
+    const signs = async () => JSON.parse((await canvas.getAttribute('data-signs')) ?? '{"boards":[],"pins":[]}') as Signs;
+    for (const z of [2, 4]) {
+      await page.evaluate(({ ids, z }) => {
+        const view = (window as unknown as { seatedMap: { markers: Array<{ id: string; ax: number; ay: number }>; setHome(x: number, y: number, z: number): void } }).seatedMap;
+        const [a, b] = ids.map((id) => view.markers.find((m) => m.id === id)!);
+        view.setHome((a!.ax + b!.ax) / 2, (a!.ay + b!.ay) / 2, z);
+      }, { ids, z });
+      await settled(page);
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const { boards } = await signs();
+      const mine = boards.filter(([id]) => ids.includes(id));
+      expect(mine.map(([id]) => id).sort(), `z=${z}${phone ? ' phone' : ''}`).toEqual(ids);
+      // No two boards on screen overlap.
+      for (let i = 0; i < boards.length; i++)
+        for (let j = i + 1; j < boards.length; j++) {
+          const [, ax, ay, aw, ah] = boards[i]!;
+          const [, bx, by, bw, bh] = boards[j]!;
+          expect(ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah, `${boards[i]![0]} over ${boards[j]![0]}`).toBe(false);
+        }
+      if (z === 2) await shot(page, phone ? '37b-prinsenstraat-phone' : '37-prinsenstraat-z2');
+      else await shot(page, phone ? '37c-prinsenstraat-phone-z4' : '37a-prinsenstraat-z4');
+    }
+    // A tap on Christiaan Smit's board opens its card.
+    const [, left, top, w, h] = (await signs()).boards.find(([id]) => id === 'christiaan-smit')!;
+    const box = (await canvas.boundingBox())!;
+    if (phone) await page.touchscreen.tap(box.x + left + w / 2, box.y + top + h / 2);
+    else await page.mouse.click(box.x + left + w / 2, box.y + top + h / 2);
+    await expect(page.locator('.card h2')).toContainText('Christiaan Smit');
+    await page.close();
+  }
+});
