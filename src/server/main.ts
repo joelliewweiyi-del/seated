@@ -167,6 +167,7 @@ async function pingMapApi(): Promise<void> {
     console.error(`[census] map API not reached (${err instanceof Error ? err.message : err}); nothing to do unless it repeats.`);
   }
 }
+const afterCensus: Array<() => Promise<void> | void> = [];
 let censusRunning = false;
 async function census(): Promise<void> {
   if (censusRunning) return;
@@ -177,6 +178,13 @@ async function census(): Promise<void> {
     exportMap();
     await uploadMap();
     await pingMapApi();
+    for (const hook of afterCensus) {
+      try {
+        await hook();
+      } catch (err) {
+        console.error('[census] hook failed:', err);
+      }
+    }
   } catch (err) {
     console.error('[census] crashed:', err);
   } finally {

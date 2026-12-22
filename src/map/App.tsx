@@ -86,11 +86,26 @@ interface Placed {
   onMap: boolean;
 }
 
-function readUrl(): { date: string | null; r: string | null; lens: string | null; time: TimeWindow | null } {
+function readUrl(): {
+  date: string | null;
+  r: string | null;
+  lens: string | null;
+  time: TimeWindow | null;
+  party: 2 | 4;
+  plan: string | null;
+  tonight: boolean;
+} {
   const q = new URLSearchParams(location.search);
   // A list travels as ?list=<id>; inside the page it is the lens 'l:<id>'.
   const list = q.get('list');
-  return { date: q.get('date'), r: q.get('r'), lens: list ? `l:${list}` : q.get('lens'), time: parseTimeWindow(q.get('time')) };
+  return {
+    date: q.get('date'),
+    r: q.get('r'), lens: list ? `l:${list}` : q.get('lens'),
+    time: parseTimeWindow(q.get('time')),
+    party: q.get('p') === '4' ? 4 : 2,
+    plan: q.get('plan')?.trim() || null,
+    tonight: q.get('tonight') === '1',
+  };
 }
 
 /** What the map is seen through: a guide's picks, your picks, or a list (yours or someone else's). */
@@ -420,6 +435,14 @@ export function App() {
     view.selected = selected;
   }, [selected, world, viewRef.current]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The link as it arrived: the page rewrites it (an unknown lens drops out) before the data is in.
+  const arrived = useRef(readUrl());
+  // seam: party is wired by Track 1, planId by Track 3.
+  const [party, setParty] = useState<2 | 4>(() => arrived.current.party);
+  const [planId, setPlanId] = useState<string | null>(() => arrived.current.plan);
+  void setParty;
+  void setPlanId;
+
   // Keep the link in step, so a day and a restaurant can be shared.
   useEffect(() => {
     if (!data || !day) return;
@@ -429,6 +452,10 @@ export function App() {
     if (selected) q.set('r', selected);
     if (lens) q.set(lens.kind === 'list' ? 'list' : 'lens', lens.kind === 'list' ? lens.id.slice(2) : lens.id);
     if (timeWindow) q.set('time', formatTimeParam(timeWindow));
+    if (party === 4) q.set('p', '4');
+    else q.delete('p');
+    if (planId) q.set('plan', planId);
+    else q.delete('plan');
     const next = `${location.pathname}${q.toString() ? `?${q}` : ''}`;
     if (next === `${location.pathname}${location.search}`) return;
     try {
@@ -436,7 +463,7 @@ export function App() {
     } catch {
       // A sandboxed frame (an embed, a preview) may refuse a URL change. The map works without it.
     }
-  }, [day, selected, data, lens, lensId, timeWindow]);
+  }, [day, selected, data, lens, lensId, timeWindow, party, planId]);
 
   const focus = useCallback(
     (id: string) => {
@@ -524,8 +551,6 @@ export function App() {
   }, [placed, selected, focus]);
 
   // The welcome opens by itself once, on a first visit that did not come from a link to a restaurant or list.
-  // The link as it arrived: the page rewrites it (an unknown lens drops out) before the data is in.
-  const arrived = useRef(readUrl());
   const greeted = useRef(false);
   useEffect(() => {
     if (greeted.current || !data || !day) return;

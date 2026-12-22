@@ -286,6 +286,12 @@ begin
   return json_build_object('reports', n, 'hidden', h);
 end $$;
 
+-- ── Track 2: Public table-drop alerts (seated.alerts) ────────────────────────────────────────────────────────
+-- [TRACK-2-ALERTS]
+
+-- ── Track 3: Shareable dinner plans & votes (seated.plans) ───────────────────────────────────────────────────
+-- [TRACK-3-PLANS]
+
 -- Only the API is callable from outside.
 revoke all on all functions in schema seated from public, anon, authenticated;
 revoke execute on function public.create_account(text, jsonb, jsonb, text), public.get_me(text), public.update_me(text, text, jsonb, jsonb, text),
