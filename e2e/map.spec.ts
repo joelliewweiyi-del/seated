@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 // The public map on the demo server: fake calendars, no request to any restaurant.
@@ -678,6 +678,218 @@ test("How this works: What's new shows the latest version, folded shut, and open
   });
   await check(phone, 'b-phone');
   await phone.close();
+});
+
+// Joel, 22 Dec 2026: "you've explained with words instead of UI". At rest it is a picture that fits one screen in 60 words
+// or fewer; every fact of the old text is still there, one fold away.
+const HOW_SIZES = [
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+] as const;
+
+async function openHow(page: Page, url = '/map/') {
+  await page.goto(url);
+  await expect(page.locator('.list-head h2')).toBeAttached(); // the data is in: the real days, the real "Read … ago"
+  await page.locator('.topbar .about').click();
+  const dialog = page.getByRole('dialog', { name: 'How this works' });
+  await expect(dialog.locator('.key .swatch')).toHaveCount(6);
+  await page.evaluate(() => document.fonts.ready);
+  return dialog;
+}
+
+const measureHow = (dialog: Locator) =>
+  dialog.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const seen = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const words: string[] = [];
+    while (seen.nextNode()) {
+      const parent = seen.currentNode.parentElement!;
+      if (!parent.closest('[aria-hidden="true"]') && parent.checkVisibility()) words.push(...(seen.currentNode.textContent!.match(/[\p{L}\d][^\s]*/gu) ?? []));
+    }
+    // Nothing sticks out of its panel, cut off or over the edge.
+    const out = [...el.querySelectorAll('.how-steps > li *, .key *')]
+      .filter((c) => !c.closest('.how-map canvas'))
+      .filter((c) => {
+        const [a, b] = [c.getBoundingClientRect(), c.closest('.how-steps > li, .key')!.getBoundingClientRect()];
+        return a.width > 0 && (a.right > b.right || a.left < b.left || a.bottom > b.bottom);
+      })
+      .map((c) => c.getAttribute('class'));
+    return { scroll: el.scrollHeight, client: el.clientHeight, top: box.top, words, out, inside: box.top >= 0 && box.bottom <= innerHeight };
+  });
+
+test('How this works: shows the steps with real parts, fits without scrolling, and the folds keep every fact', async ({ page }) => {
+  for (const [width, height] of HOW_SIZES) {
+    await page.setViewportSize({ width, height });
+    const dialog = await openHow(page);
+    for (const swatch of await dialog.locator('.key .swatch').all()) await expect(swatch).toBeVisible();
+    await expect(dialog.locator('details[open]')).toHaveCount(0);
+    const size = await measureHow(dialog);
+    console.log(`How this works ${width}x${height}: ${size.scroll}/${size.client} px, ${size.words.length} words`);
+    expect(size.scroll).toBeLessThanOrEqual(size.client);
+    expect(size.inside).toBe(true);
+    expect(size.words.length, size.words.join(' ')).toBeLessThanOrEqual(60);
+    expect(size.out).toEqual([]);
+    await page.screenshot({ path: `test-results/screens/map-37-how-${width}.png` });
+
+    if (width === 390) {
+      // The list bar, the credit and the search bar do not stand out behind the dialog.
+      for (const chrome of ['.side', '.foot', '.find-wrap']) await expect(page.locator(chrome)).toBeHidden();
+      await expect(page.locator('.topbar')).toBeVisible();
+      // On a small phone the steps and the key still end above the fold, and what scrolls ends in a fade.
+      await page.setViewportSize({ width, height: 664 });
+      await expect(page.locator('.topbar')).toBeHidden(); // its rim stood out above the dialog
+      expect(await dialog.evaluate((el) => el.getBoundingClientRect().bottom - el.querySelector('.key')!.getBoundingClientRect().bottom)).toBeGreaterThan(0);
+      const fade = dialog.locator('.more-fade');
+      await expect(fade).toBeVisible();
+      expect(await fade.evaluate((el) => Math.abs(el.getBoundingClientRect().bottom - el.parentElement!.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: 'test-results/screens/map-37-how-390x664.png' });
+      await dialog.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await expect(fade).toHaveCount(0);
+      await dialog.evaluate((el) => el.scrollTo(0, 0));
+      await page.setViewportSize({ width, height });
+    }
+
+    const folds = dialog.locator('details');
+    await expect(folds).toHaveCount(4);
+    const facts = [['Formitable', 'guess the day it opens'], ['3DBAG'], ['Vercel Web Analytics', 'no email, no password'], []];
+    for (const [i, texts] of facts.entries()) {
+      await folds.nth(i).locator('summary').click();
+      await expect(folds.nth(i).locator('.fold-body')).toBeVisible();
+      await expect(dialog.locator('details[open]')).toHaveCount(1); // opening one closes the others
+      for (const text of texts) await expect(folds.nth(i)).toContainText(text);
+      // The dialog grows down: the line you clicked does not run off with the top edge (it jumped 70 px).
+      expect(Math.abs((await measureHow(dialog)).top - size.top)).toBeLessThanOrEqual(2);
+      if (i === 0) await page.screenshot({ path: `test-results/screens/map-37-how-${width}-open.png` });
+    }
+    // Deep in the longest fold the way out is still on screen.
+    await dialog.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+  // The bars are back once the dialog is closed.
+  for (const chrome of ['.topbar', '.side', '.foot', '.find-wrap']) await expect(page.locator(chrome)).toBeVisible();
+});
+
+test('How this works: works from the keyboard, and gives the focus back when it closes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 }); // the top bar with the opener is hidden while the dialog is open
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/map/');
+  const opener = page.locator('.topbar .about');
+  const dialog = page.getByRole('dialog');
+  for (const from of ['.key button >> nth=4', 'summary >> nth=1', '.close']) {
+    await opener.press('Enter');
+    await expect(dialog).toBeFocused();
+    await dialog.locator(from).focus();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+
+  await opener.press('Enter');
+  for (const [i, key] of (['Enter', 'Space'] as const).entries()) {
+    const fold = dialog.locator('details').nth(i);
+    await fold.locator('summary').press(key);
+    await expect(fold).toHaveAttribute('open', '');
+    await fold.locator('summary').press(key);
+    await expect(fold).not.toHaveAttribute('open');
+  }
+  // Every control you can reach is seen: not under the head that stays, going forward or back.
+  await dialog.locator('summary').first().press('Enter');
+  for (const key of ['Tab', 'Shift+Tab'])
+    for (let i = 0; i < 9; i++) {
+      await page.keyboard.press(key);
+      const covered = await dialog.evaluate((el) => {
+        const [at, head] = [document.activeElement!, el.querySelector('.dlg-head')!];
+        if (!el.contains(at) || at === el || head.contains(at)) return false;
+        const box = at.getBoundingClientRect();
+        return box.top < head.getBoundingClientRect().bottom - 1 || box.bottom > el.getBoundingClientRect().bottom;
+      });
+      expect(covered, `${key} ${i + 1}`).toBe(false);
+    }
+  // The arrow keys belong to the dialog: the map behind it stays where it is.
+  const camera = () => page.evaluate(() => { const v = (window as unknown as { seatedMap: { cam: object; target: object | null } }).seatedMap; return JSON.stringify([v.cam, v.target]); });
+  const before = await camera();
+  for (const key of ['ArrowDown', 'ArrowRight', '+']) await page.keyboard.press(key);
+  expect(await camera()).toBe(before);
+  expect(await dialog.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0); // the candles are still
+});
+
+test('How this works: a status without a label has its badge in the middle of its button', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const dialog = await openHow(page);
+  for (const name of ['closed', 'unknown']) {
+    const [button, badge] = [dialog.locator('.key').getByRole('button', { name, exact: true }), dialog.locator('.key .swatch', { hasText: name })];
+    const [a, b] = [(await button.boundingBox())!, (await badge.boundingBox())!];
+    expect(Math.abs(a.x + a.width / 2 - (b.x + b.width / 2)), name).toBeLessThanOrEqual(1.5);
+  }
+});
+
+test("How this works: sezlab's credit and an older read still fit without scrolling", async ({ page }) => {
+  for (const [width, height] of HOW_SIZES) {
+    await page.setViewportSize({ width, height });
+    const dialog = await openHow(page, '/map/?art=sez');
+    await expect(dialog.locator('.dlg-head a[href="https://sezlab.dev/amsterdam"]')).toBeVisible();
+    await expect(dialog.locator('.dlg-head a[href="https://github.com/sponsors/sezkus"]')).toBeVisible();
+    const size = await measureHow(dialog);
+    console.log(`How this works, sez ${width}x${height}: ${size.scroll}/${size.client} px, ${size.words.length} words`);
+    expect(size.scroll).toBeLessThanOrEqual(size.client);
+    expect(size.words.length, size.words.join(' ')).toBeLessThanOrEqual(60);
+  }
+
+  await page.route('**/map/data.json*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), generatedAt: new Date(Date.now() - 14 * 60_000).toISOString() } });
+  });
+  const dialog = await openHow(page);
+  const line = dialog.locator('summary').first();
+  await expect(line).toHaveText('Read 14 min ago from 7 calendars');
+  expect((await line.boundingBox())!.height).toBeLessThanOrEqual(41); // one line
+  const size = await measureHow(dialog);
+  console.log(`How this works, read 14 min ago 390x844: ${size.scroll}/${size.client} px, ${size.words.length} words`);
+  expect(size.scroll).toBeLessThanOrEqual(size.client);
+});
+
+// A status in the key shows that day on step 2's sign and in step 3's card: one next step each, never two.
+test('How this works: a status in the key swaps the sign and the outcome, and nothing moves', async ({ page }) => {
+  const outcomes = [
+    ['fully booked', 'full', 'full', ['Alert me', 'we check about every 15 minutes'], 1],
+    ['not bookable yet', 'later', 'opens 14 Jan', ['Calendar opens 14 Jan', 'Alert me'], 1],
+    ['closed', 'closed', 'closed', ['Closed that day'], 0],
+    ['unknown', 'unknown', 'unknown', ['Booking page on their site'], 1],
+    ['no tables online', 'none', 'no tables', ['Try calling or walking in', 'Alert me'], 1],
+    ['tables free', 'open', '18:00–21:30', ['19:15', 'Book 19:15 on Tebi'], 1],
+  ] as const;
+  for (const [width, height] of [...HOW_SIZES, [360, 740], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    const dialog = await openHow(page);
+    const button = (name: string) => dialog.locator('.key').getByRole('button', { name, exact: true });
+    const outcome = dialog.locator('.how-outcome');
+    const room = () => dialog.locator('.how-room canvas').first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    // Open is the default, and only the six statuses are buttons: the marks explain, they do nothing.
+    await expect(button('tables free')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.locator('.key button')).toHaveCount(6);
+    const heights = () => dialog.evaluate((el) => [el, ...el.querySelectorAll('.how-steps > li')].map((e) => e.getBoundingClientRect().height));
+    const before = await heights();
+    const rooms = new Set<string>();
+    for (const [name, status, badge, texts, actions] of outcomes) {
+      await button(name).click();
+      await expect(button(name)).toHaveAttribute('aria-pressed', 'true');
+      await expect(dialog.locator('.key [aria-pressed="true"]')).toHaveCount(1);
+      await expect(dialog.locator('.how-sign .badge')).toHaveText(badge);
+      await expect(outcome).toHaveAttribute('data-status', status);
+      for (const text of texts) await expect(outcome).toContainText(text);
+      await expect(outcome.locator('.btn')).toHaveCount(actions);
+      await expect(dialog.getByRole('status')).toContainText(new RegExp(name, 'i')); // the same, read out
+      rooms.add(await room());
+      expect(await outcome.evaluate((el) => el.scrollHeight - el.clientHeight), `${name} at ${width}: the outcome fits its place`).toBeLessThanOrEqual(0);
+      const size = await measureHow(dialog);
+      expect(size.out, `${name} at ${width}`).toEqual([]);
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), `${name} at ${width}: sideways`).toBeLessThanOrEqual(0);
+      expect(await heights(), `${name} at ${width}`).toEqual(before);
+    }
+    expect(rooms.size).toBe(6); // each status has its own room
+  }
 });
 
 // Joel, 23 Nov 2026: "that whole side panel ui/ux needs a serious pass". The list name and count share one line,

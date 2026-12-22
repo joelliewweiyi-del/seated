@@ -2,6 +2,12 @@
 
 Generated from data/releases.json by `npm run release -- --sync`. Edit that file, not this one.
 
+## v1.2.2 (2026-12-22): Visual How this works guide
+
+- How this works is now a visual guide in three steps (pick a day, tap a sign, book on their site), built from the map's own day cells, signs and rooms; it replaces a wall of text.
+- Tap any status in the colour key to see the sign, the room and what you can do that day.
+- Calendar details, map credits, privacy and release notes are folded underneath, so the three steps and the colour key fit on one screen on desktop and on most phones.
+
 ## v1.2.1 (2026-12-22): Dinner spots only, and live calendars for four that moved
 
 - The map now shows 84 dinner spots: Carmen and KIRI are off because they only serve during the day.

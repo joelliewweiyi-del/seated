@@ -1,7 +1,8 @@
 // Small marks and helpers the list, the card and the signs share: MICHELIN distinctions, "hard to get", favourites,
-// cycling distance, and settings this device remembers.
-import { useEffect, useState } from 'react';
-import type { MapRestaurant } from './data';
+// cycling distance, and settings this device remembers. Also the day cell and the room, which How this works shows too.
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { dayLabel, STATUS_WORD, weekday, type MapRestaurant, type Status } from './data';
+import { drawRoom, ROOM_H, ROOM_W } from './room';
 
 /** What a room kind is called in words. */
 export const KIND_WORD: Record<string, string> = {
@@ -62,6 +63,46 @@ export function Marks({ r, words = false }: { r: MapRestaurant; words?: boolean 
   );
 }
 
+/** A day in the strip: Friday to Sunday are tinted. */
+export const dayClass = (date: string) => `day${[0, 5, 6].includes(weekday(date)) ? ' weekend' : ''}`;
+
+/** What a day cell shows: weekday, date, and a bar for the share of restaurants with a table (full at half of them). */
+export function DayFace({ date, share }: { date: string; share: number }) {
+  return (
+    <>
+      <div className="wd">{dayLabel(date).slice(0, 3)}</div>
+      <div className="dn">{Number(date.slice(8))}</div>
+      <span className="bar">
+        <i style={{ width: `${Math.min(100, share * 100 * 2)}%` }} />
+      </span>
+    </>
+  );
+}
+
+/**
+ * The room, drawn once. With `animate` and free tables the candles flicker: the second frame is drawn once too and
+ * stacked on top, and CSS (candle-flicker) shows and hides it, so nothing is drawn again per frame.
+ */
+export function RoomCanvas({ kind, status, free, seed, animate = false }: { kind: string; status: Status; free: number; seed: number; animate?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const flicker = useRef<HTMLCanvasElement>(null);
+  const lit = animate && status === 'open';
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    c.getContext('2d')!.putImageData(drawRoom({ kind, status, free, seed }).toImageData(), 0, 0);
+    flicker.current?.getContext('2d')!.putImageData(drawRoom({ kind, status, free, seed, frame: 1 }).toImageData(), 0, 0);
+  }, [kind, status, free, seed, lit]);
+  const room = <canvas ref={ref} width={ROOM_W} height={ROOM_H} role="img" aria-label={`Inside: ${STATUS_WORD[status].toLowerCase()}`} />;
+  if (!lit) return room;
+  return (
+    <span className="room-anim">
+      {room}
+      <canvas ref={flicker} className="flicker" width={ROOM_W} height={ROOM_H} aria-hidden="true" />
+    </span>
+  );
+}
+
 /** Metres between two points (haversine). */
 export function metres(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180;
@@ -96,4 +137,24 @@ export function useRemembered<T>(key: string, initial: T): [T, (v: T | ((old: T)
     }
   }, [key, value]);
   return [value, setValue];
+}
+
+/** True while a scrolling box has more below its fold (then a MoreBar shows under it). */
+export function useMore<T extends HTMLElement>(key: unknown): [RefObject<T | null>, boolean, () => void] {
+  const ref = useRef<T>(null);
+  const [more, setMore] = useState(false);
+  const check = useCallback(() => {
+    const e = ref.current;
+    if (e) setMore(e.scrollTop + e.clientHeight < e.scrollHeight - 4);
+  }, []);
+  useEffect(() => {
+    const e = ref.current;
+    if (!e) return;
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(e);
+    for (const child of e.children) ro.observe(child);
+    return () => ro.disconnect();
+  }, [check, key]);
+  return [ref, more, check];
 }

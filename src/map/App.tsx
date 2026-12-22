@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { useAiSearch, type AiSearch } from './aiSearch';
 import { ago, badgeStyle, codeOn, dateAt, dayIndex, dayLabel, formatTimeLabel, formatTimeParam, freeTimes, linkAt, loadData, opensOn, parseTimeWindow, phoneWords, STATUS_COLOUR, STATUS_WORD, statusOf, timeSpan, weekday, windowFit, type MapData, type MapRestaurant, type Status, type TimeWindow, type WindowFit } from './data';
 import { MapView, ZOOMS, type Marker } from './render';
-import { drawRoom, ROOM_H, ROOM_W } from './room';
-import { KIND_WORD, Marks, matches, metres, michelinWords, useRemembered, bike } from './marks';
+import { DayFace, dayClass, KIND_WORD, Marks, matches, metres, michelinWords, RoomCanvas, useMore, useRemembered, bike } from './marks';
+import { HowItWorks } from './HowItWorks';
 import { Host, Nudge, Picker, type ListChoice } from './picker';
 import type { SeatedList } from './api';
 import { Avatar, cleanLook, type Look } from './avatar';
@@ -16,13 +16,11 @@ import { TONIGHT, tonightDay, tonightFilters } from './tonight';
 import { createPlan, getPlan, setPlanVotes, sharePlan, SharePlanBar, togglePlanVote, voterId, VotePill, windowOf, windowText, type Plan } from './plan';
 import { ApiError } from './api';
 import { AlertButton, alertable } from './alerts';
-import releases from '../../data/releases.json';
 import './party.css';
 
 const CONTACT = (import.meta.env.VITE_MAP_CONTACT as string | undefined) ?? '';
 const REFRESH_MS = 3 * 60_000;
 const STATUS_RANK: Record<Status, number> = { open: 300, later: 200, full: 100, none: 100, closed: 50, unknown: 0 };
-const ORDER: Status[] = ['open', 'later', 'full', 'none', 'closed', 'unknown'];
 /** Booking pages that take no date from a link: the guest picks the day there (Tebi, Guestplan, Frank). */
 const NO_DATE_LINK = new Set(['Tebi', 'Guestplan', 'Frank']);
 /** How long freed tables last, as the card says it: minutes under an hour and a half, else whole hours. */
@@ -692,7 +690,7 @@ export function App() {
         else setSelected(null);
         return;
       }
-      if (typing) return;
+      if (typing || dialog) return; // the arrows scroll an open dialog, never the map behind it
       const view = viewRef.current;
       if (!view) return;
       const step = 160;
@@ -934,7 +932,9 @@ export function App() {
           onClose={() => setDialog(null)}
         />
       ) : (
-        (dialog === 'about' || dialog === 'restaurants') && <Dialog kind={dialog} onKind={setDialog} onClose={() => setDialog(null)} />
+        (dialog === 'about' || dialog === 'restaurants') && (
+          <HowItWorks kind={dialog} data={data} day={day} contact={CONTACT} onKind={setDialog} onClose={() => setDialog(null)} />
+        )
       )}
       {dialog === 'time' && (
         <TimeDialog
@@ -1373,12 +1373,11 @@ function DateStrip({ data, day, quick, onPick }: { data: MapData; day: string; q
         }}
       >
         {days.map((d, i) => {
-          const wd = weekday(d);
           const first = i === 0 || d.endsWith('-01');
           return (
             <button
               key={d}
-              className={`day${wd === 0 || wd === 6 || wd === 5 ? ' weekend' : ''}${first ? ' month-start' : ''}`}
+              className={`${dayClass(d)}${first ? ' month-start' : ''}`}
               data-month={dayLabel(d).split(' ')[2]}
               aria-pressed={d === day}
               tabIndex={d === day ? 0 : -1}
@@ -1386,11 +1385,7 @@ function DateStrip({ data, day, quick, onPick }: { data: MapData; day: string; q
               title={`${open[i]} restaurants with a table for ${partyWord(data)}`}
               onClick={() => onPick(d, 'click')}
             >
-              <div className="wd">{dayLabel(d).slice(0, 3)}</div>
-              <div className="dn">{Number(d.slice(8))}</div>
-              <span className="bar">
-                <i style={{ width: `${Math.min(100, (open[i]! / readable) * 100 * 2)}%` }} />
-              </span>
+              <DayFace date={d} share={open[i]! / readable} />
             </button>
           );
         })}
@@ -1616,52 +1611,6 @@ function RestFold({ n, open, onToggle }: { n: number; open: boolean; onToggle: (
   );
 }
 
-/** What the colours and marks mean: in How this works, out of the list (Joel, 23 Nov 2026). */
-function Key() {
-  return (
-    <span className="key">
-      {ORDER.map((st) => (
-        <span key={st}>
-          <i className="swatch" style={badgeStyle(st)} /> {STATUS_WORD[st].toLowerCase()}
-        </span>
-      ))}
-      <span>
-        <Marks r={{ michelin: '1' } as MapRestaurant} /> MICHELIN Star
-      </span>
-      <span>
-        <Marks r={{ michelin: 'bib' } as MapRestaurant} /> Bib Gourmand
-      </span>
-      <span>
-        <Marks r={{ hot: 1 } as MapRestaurant} /> hard to get
-      </span>
-    </span>
-  );
-}
-
-/**
- * The room, drawn once. With `animate` and free tables the candles flicker: the second frame is drawn once too and
- * stacked on top, and CSS (candle-flicker) shows and hides it, so nothing is drawn again per frame.
- */
-function RoomCanvas({ kind, status, free, seed, animate = false }: { kind: string; status: Status; free: number; seed: number; animate?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const flicker = useRef<HTMLCanvasElement>(null);
-  const lit = animate && status === 'open';
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    c.getContext('2d')!.putImageData(drawRoom({ kind, status, free, seed }).toImageData(), 0, 0);
-    flicker.current?.getContext('2d')!.putImageData(drawRoom({ kind, status, free, seed, frame: 1 }).toImageData(), 0, 0);
-  }, [kind, status, free, seed, lit]);
-  const room = <canvas ref={ref} width={ROOM_W} height={ROOM_H} role="img" aria-label={`Inside: ${STATUS_WORD[status].toLowerCase()}`} />;
-  if (!lit) return room;
-  return (
-    <span className="room-anim">
-      {room}
-      <canvas ref={flicker} className="flicker" width={ROOM_W} height={ROOM_H} aria-hidden="true" />
-    </span>
-  );
-}
-
 interface CardProps {
   r: MapRestaurant;
   offMap: boolean;
@@ -1678,26 +1627,6 @@ interface CardProps {
   /** Show the map through one of the guides that pick this restaurant. */
   onLens: (id: string) => void;
   you: You;
-}
-
-/** True while a scrolling box has more below its fold (then a MoreBar shows under it). */
-function useMore<T extends HTMLElement>(key: unknown): [RefObject<T | null>, boolean, () => void] {
-  const ref = useRef<T>(null);
-  const [more, setMore] = useState(false);
-  const check = useCallback(() => {
-    const e = ref.current;
-    if (e) setMore(e.scrollTop + e.clientHeight < e.scrollHeight - 4);
-  }, []);
-  useEffect(() => {
-    const e = ref.current;
-    if (!e) return;
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(e);
-    for (const child of e.children) ro.observe(child);
-    return () => ro.disconnect();
-  }, [check, key]);
-  return [ref, more, check];
 }
 
 /** Share the card's link: the phone's share sheet where there is one, else copy it. */
@@ -2165,131 +2094,6 @@ function TimeDialog({
               Clear
             </button>
           )}
-          <button className="btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** The release notes from data/releases.json, folded shut inside How this works (Joel, 21 Dec 2026). */
-function WhatsNew() {
-  return (
-    <details className="whats-new">
-      <summary>
-        What's new <span className="ver">v{releases[0]!.version}</span>
-      </summary>
-      {releases.map((r) => (
-        <section key={r.version}>
-          <h4>
-            <span className="ver">v{r.version}</span> <time dateTime={r.date}>{releaseDate(r.date)}</time>
-          </h4>
-          <p className="title">{r.title}</p>
-          <ul>
-            {r.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </details>
-  );
-}
-
-function releaseDate(d: string): string {
-  const [y, m, day] = d.split('-').map(Number);
-  return `${day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m! - 1]} ${y}`;
-}
-
-function Dialog({ kind, onKind, onClose }: { kind: 'about' | 'restaurants'; onKind: (k: DialogKind) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus(), [kind]);
-  return (
-    <div className="scrim" onClick={onClose}>
-      <div ref={ref} tabIndex={-1} className="px dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" onClick={(e) => e.stopPropagation()}>
-        {kind === 'about' ? (
-          <>
-            <h2 id="dlg-title">How this works</h2>
-            <p>
-              Every sign on this map is a restaurant in Amsterdam, most of them hard to book. Pick a day and the signs show who still
-              has a table for two, from the first free time to the last. The green bar under each day shows how many restaurants have a table then.
-            </p>
-            <h3>Colours and marks</h3>
-            <p>
-              <Key />
-            </p>
-            <h3>Where it comes from</h3>
-            <p>
-              About every 15 minutes we read each restaurant's own public booking calendar (Tebi, Zenchef, Formitable, SevenRooms, TableCheck,
-              Guestplan, Frank): the same calendar any guest sees. A few restaurants are watched more closely, so their signs change sooner.
-            </p>
-            {CONTACT && (
-              <>
-                <h3>Missing a place?</h3>
-                <p>
-                  Tell us which one, and we add it when its booking calendar is public.{' '}
-                  <button className="link" onClick={() => onKind('lists')}>
-                    Suggest a restaurant
-                  </button>
-                </p>
-              </>
-            )}
-            <h3>The city</h3>
-            {OUR_ART ? (
-              <p>
-                The city is Seated's own drawing, north up: buildings from the 3DBAG 3D models (TU Delft and 3DGI, CC BY 4.0), façade
-                colours from Gemeente Amsterdam street panoramas (CC BY 4.0), roofs from the PDOK aerial photo (CC BY 4.0), streets
-                and water from OpenStreetMap. For the hand-tuned drawing by sezlab (north-west up), open{' '}
-                <a href="?art=sez">the map in his art</a>.
-              </p>
-            ) : (
-              <p>
-                The city is drawn by sezlab: <a href="https://sezlab.dev/amsterdam">sezlab.dev/amsterdam</a>, used with his permission.
-                Like his work? <a href="https://github.com/sponsors/sezkus">Sponsor him</a>. His drawing is made from 3DBAG (TU Delft and
-                3DGI), the PDOK aerial photo (Beeldmateriaal Nederland) and OpenStreetMap. Noord is drawn by Seated in the same style, from 3DBAG, PDOK and OpenStreetMap. Restaurants outside the drawn city appear in the list and have a sign standing in the fog.{' '}
-                <a href="?">Seated's own drawing</a> is north up.
-              </p>
-            )}
-            <h3>“Not bookable yet”</h3>
-            <p>
-              Many places open their calendar a set number of days ahead. When a day is past the end of a calendar, we say so, and
-              when the window is clear we guess the day it opens.
-            </p>
-            <h3>Booking</h3>
-            <p>You always book on the restaurant's own page. We never hold, sell or book tables. This page sets no cookies; it counts visits and taps without them (Vercel Web Analytics).</p>
-            <h3>Your character</h3>
-            <p>
-              The character you choose stays on this device. If you make a character with a name, we keep its name, its look, your choice and
-              your lists, tied to a key only you hold: no email, no password, no tracking. Lists you share in Community show your character's
-              name. Delete your character any time under You (top right); its lists go with it.
-            </p>
-            <WhatsNew />
-            <button className="btn" onClick={() => onKind('restaurants')}>
-              For restaurants
-            </button>
-          </>
-        ) : (
-          <>
-            <h2 id="dlg-title">For restaurants</h2>
-            <p>
-              This map shows what your public booking calendar already shows: which days have a table for two. Every link goes to
-              your own booking page, so a guest who finds you here books with you, on your system.
-            </p>
-            <p>
-              <b>Rather not be on it?</b> Send one line and your restaurant is off the map within a day. No questions, no follow-up.
-            </p>
-            {CONTACT ? (
-              <a className="btn primary" href={`mailto:${CONTACT}?subject=${encodeURIComponent('Please take us off the Seated map')}`}>
-                Email {CONTACT}
-              </a>
-            ) : (
-              <p className="meta">The contact address is not set for this build (VITE_MAP_CONTACT).</p>
-            )}
-          </>
-        )}
-        <div>
           <button className="btn" onClick={onClose}>
             Close
           </button>

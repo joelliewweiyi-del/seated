@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.2.2",
+    "date": "2026-12-22",
+    "title": "Visual How this works guide",
+    "notes": [
+      "How this works is now a visual guide in three steps (pick a day, tap a sign, book on their site), built from the map's own day cells, signs and rooms; it replaces a wall of text.",
+      "Tap any status in the colour key to see the sign, the room and what you can do that day.",
+      "Calendar details, map credits, privacy and release notes are folded underneath, so the three steps and the colour key fit on one screen on desktop and on most phones."
+    ]
+  },
+  {
     "version": "1.2.1",
     "date": "2026-12-22",
     "title": "Dinner spots only, and live calendars for four that moved",
