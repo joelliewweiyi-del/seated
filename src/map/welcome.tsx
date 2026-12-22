@@ -21,6 +21,9 @@ export interface ListOnDevice {
   ids: string[];
   statusOf: (r: MapRestaurant) => Status;
   onIds: (ids: string[]) => void;
+  /** Share 2 to 5 of them as a dinner plan (plan.tsx). */
+  onShare?: (ids: string[]) => Promise<void>;
+  shareDay?: string;
 }
 
 interface WelcomeProps {
@@ -98,6 +101,8 @@ export function Welcome({ you, start, list, onLens, onClose }: WelcomeProps) {
             seed={seed}
             statusOf={list.statusOf}
             onIds={list.onIds}
+            onShare={list.onShare}
+            shareDay={list.shareDay}
             onShow={() => {
               finished.current = true;
               track('welcome_done', { count: list.ids.length });

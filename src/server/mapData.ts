@@ -213,14 +213,19 @@ export interface MapDataInput {
   guides?: Guide[];
   city?: string;
   now?: Date;
+  /** Party size of the calendars shown (2 or 4). */
+  party?: number;
 }
 
-export function buildMapData({ store, platforms, places, optOut, guides = [], city = 'Amsterdam', now = new Date() }: MapDataInput): MapData {
+export function buildMapData({ store, platforms, places, optOut, guides = [], city = 'Amsterdam', now = new Date(), party = CENSUS_PARTY }: MapDataInput): MapData {
   const start = localDate(now);
   // Day codes are worked out over every day read (to the end of the last month), then cut to the days shown.
   const dates = censusDates(start);
   const byRestaurant = new Map<string, Map<string, { state: DayState; times: string[] | null }>>();
-  for (const row of store.dayStates(CENSUS_PARTY, start)) {
+  // Freshness of another party size comes from its own rows: census_reads is the 2-person health (census.ts).
+  const partyRead = new Map<string, string>();
+  for (const row of store.dayStates(party, start)) {
+    if (row.readAt > (partyRead.get(row.restaurantId) ?? '')) partyRead.set(row.restaurantId, row.readAt);
     const m = byRestaurant.get(row.restaurantId) ?? new Map();
     // Times read more than TIMES_MAX_AGE_MS ago are not shown: the census reads far days in turns (census.ts).
     const at = row.timesAt ?? row.readAt;
@@ -230,7 +235,7 @@ export function buildMapData({ store, platforms, places, optOut, guides = [], ci
   }
   // The radar's open tables for a party of the same size are fresher than the census: they win.
   const live = new Map<string, Map<string, Set<string>>>();
-  for (const w of store.listWatches('watching').filter((x) => x.partySize === CENSUS_PARTY)) {
+  for (const w of store.listWatches('watching').filter((x) => x.partySize === party)) {
     for (const s of store.openSightings(w.id)) {
       const m = live.get(w.restaurantId) ?? new Map<string, Set<string>>();
       m.set(s.date, (m.get(s.date) ?? new Set()).add(s.time));
@@ -246,7 +251,7 @@ export function buildMapData({ store, platforms, places, optOut, guides = [], ci
     if (r.city !== city || !place || optOut.has(r.id) || /^esra/i.test(r.name)) continue;
     const platform = platforms[r.platform];
     const readable = Boolean(platform?.calendar && r.platformUid);
-    const lastGood = reads.get(r.id)?.readAt;
+    const lastGood = party === CENSUS_PARTY ? reads.get(r.id)?.readAt : partyRead.get(r.id);
     const stale = !lastGood || now.getTime() - Date.parse(lastGood) > STALE_MS;
     const known = stale ? new Map() : (byRestaurant.get(r.id) ?? new Map());
     const states = new Map<string, DayState>([...known].map(([d, v]) => [d, v.state]));
@@ -262,7 +267,7 @@ export function buildMapData({ store, platforms, places, optOut, guides = [], ci
     const book: Record<string, string> = {};
     if (platform && r.platformUid) {
       codes.forEach((c, i) => {
-        if (c === 'o') book[dates[i]!] = platform.bookingUrl(r, dates[i]!, times[dates[i]!]?.[0] ?? '19:00', CENSUS_PARTY);
+        if (c === 'o') book[dates[i]!] = platform.bookingUrl(r, dates[i]!, times[dates[i]!]?.[0] ?? '19:00', party);
       });
     }
     restaurants.push({
@@ -283,9 +288,9 @@ export function buildMapData({ store, platforms, places, optOut, guides = [], ci
       d: codes.join(''),
       t: times,
       book,
-      link: platform && r.platformUid ? platform.bookingUrl(r, start, '19:00', CENSUS_PARTY) : r.website,
-      win: lastBookable ? daysBetween(readDay(reads.get(r.id)?.readAt) ?? start, lastBookable) : null,
-      readAt: reads.get(r.id)?.readAt ?? null,
+      link: platform && r.platformUid ? platform.bookingUrl(r, start, '19:00', party) : r.website,
+      win: lastBookable ? daysBetween(readDay(lastGood) ?? start, lastBookable) : null,
+      readAt: lastGood ?? null,
       ig: place.ig ?? null,
       photo: place.photo ?? null,
       phone: place.phone ?? null,
@@ -305,10 +310,34 @@ export function buildMapData({ store, platforms, places, optOut, guides = [], ci
     v: 1,
     generatedAt: now.toISOString(),
     city,
-    partySize: CENSUS_PARTY,
+    partySize: party,
     start,
     days: CENSUS_DAYS,
     guides: listed,
     restaurants,
+  };
+}
+
+/** The calendar facts of one party size, without what data.json already carries (names, places, guides, photos). */
+export type PartyFacts = Pick<MapRestaurant, 'id' | 'd' | 't' | 'book' | 'link' | 'win' | 'readAt'>;
+
+/** data-4.json: the 4-person calendars, laid over data.json by id in the page (src/map/data.ts). */
+export interface PartyOverlay {
+  v: 1;
+  generatedAt: string;
+  partySize: number;
+  start: string;
+  days: number;
+  restaurants: PartyFacts[];
+}
+
+export function buildPartyOverlay(full: MapData): PartyOverlay {
+  return {
+    v: 1,
+    generatedAt: full.generatedAt,
+    partySize: full.partySize,
+    start: full.start,
+    days: full.days,
+    restaurants: full.restaurants.map(({ id, d, t, book, link, win, readAt }) => ({ id, d, t, book, link, win, readAt })),
   };
 }

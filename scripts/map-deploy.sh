@@ -26,6 +26,16 @@ if [[ -z "${SUPABASE_ACCESS_TOKEN:-}" ]]; then
   }
   export SUPABASE_ACCESS_TOKEN
 fi
+# Public alerts (v1.2.0): the radar's secret (api-schema.ts stores only its SHA-256) and the VAPID public key the page
+# subscribes with. From the environment, else 1Password bara-dev "seated-alerts" (fields secret, vapid-public). Until
+# that item exists both stay unset: the deploy goes on, the schema keeps the radar key it had, Alert me stays off.
+for pair in "SEATED_ALERTS_SECRET:secret" "VITE_VAPID_PUBLIC_KEY:vapid-public"; do
+  name=${pair%%:*}
+  if [[ -z "${!name:-}" ]]; then
+    value=$(op read "op://bara-dev/seated-alerts/${pair#*:}" 2>/dev/null) || value=""
+    if [[ -n "$value" ]]; then export "$name=$value"; else echo "$name not set and not in 1Password bara-dev/seated-alerts: public alerts stay off. Add the item to turn them on." >&2; fi
+  fi
+done
 npx tsx scripts/api-schema.ts
 export VITE_SEATED_API=$(node -p "require('./deploy/map/api.json').url")
 export VITE_SEATED_API_KEY=$(node -p "require('./deploy/map/api.json').key")

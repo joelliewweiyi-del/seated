@@ -1,0 +1,25 @@
+/* Tables for 2 or 4 (Track 1, v1.2.0): a two-part toggle at the top of the time dialog. Kept apart from styles.css. */
+.time-dialog .party-seg {
+  display: inline-flex;
+  gap: 0;
+  margin: 10px 0 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--glass-ctl);
+  box-shadow: var(--hair);
+}
+.time-dialog .party-seg .chip {
+  min-width: 96px;
+  justify-content: center;
+  box-shadow: none;
+  background: transparent;
+}
+.time-dialog .party-seg .chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--panel);
+}
+.time-dialog .party-note {
+  margin: 8px 0 0;
+  font: 500 13px/1.35 var(--text);
+  color: var(--ink-2);
+}

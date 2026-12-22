@@ -2,6 +2,13 @@
 
 Generated from data/releases.json by `npm run release -- --sync`. Edit that file, not this one.
 
+## v1.2.0 (2026-12-22): Tables for four, live alerts, group dinner picks, and Tonight mode
+
+- Switch between tables for 2 or 4 people inside the time picker, with ?p=4 links you can share.
+- Tap Alert me on any full or not-yet-open restaurant to get a Web Push alert when a table opens.
+- Share 2 to 5 dinner picks from Your list as a live ?plan= link where friends tap hearts to vote while availability stays live.
+- Added one-tap Tonight mode (/tonight), a /seated shortcut, and 13 more real restaurant photos (41 on the map).
+
 ## v1.1.1 (2026-12-22): Visible next-door signs, live Toet and Troef, and cleaner data
 
 - Next-door restaurants no longer hide behind a neighbour's sign: from 1x zoom up, signs step aside or stack cleanly on their real roof, and covered pins fold into a tappable +n tab.

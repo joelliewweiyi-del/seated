@@ -20,8 +20,10 @@ const CAST: Record<string, (n: number) => string> = {
   text: (n) => `($${n}::jsonb #>> '{}')`,
   uuid: (n) => `($${n}::jsonb #>> '{}')::uuid`,
   integer: (n) => `($${n}::jsonb #>> '{}')::int`,
+  date: (n) => `($${n}::jsonb #>> '{}')::date`,
   boolean: (n) => `($${n}::jsonb #>> '{}')::boolean`,
   jsonb: (n) => `nullif($${n}::jsonb, 'null'::jsonb)`,
+  'uuid[]': (n) => `case when $${n}::jsonb = 'null'::jsonb then null else array(select (jsonb_array_elements_text($${n}::jsonb))::uuid) end`,
   'text[]': (n) => `case when $${n}::jsonb = 'null'::jsonb then null else array(select jsonb_array_elements_text($${n}::jsonb)) end`,
 };
 

@@ -8,5 +8,8 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   build: { outDir: '../../dist/map', emptyOutDir: true, chunkSizeWarningLimit: 900 },
-  server: { port: 5174, proxy: { '/data.json': { target: 'http://127.0.0.1:4310', rewrite: () => '/map/data.json' } } },
+  server: { port: 5174, proxy: {
+    '/data.json': { target: 'http://127.0.0.1:4310', rewrite: () => '/map/data.json' },
+    '/data-4.json': { target: 'http://127.0.0.1:4310', rewrite: () => '/map/data-4.json' },
+  } },
 });

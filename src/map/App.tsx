@@ -12,7 +12,12 @@ import { picksFor, Trouble, Welcome, YouPanel, type WelcomeStep } from './welcom
 import { useYou, type You } from './you';
 import { OUR_ART, World } from './world';
 import { track } from './track';
+import { TONIGHT, tonightDay, tonightFilters } from './tonight';
+import { createPlan, getPlan, setPlanVotes, sharePlan, SharePlanBar, togglePlanVote, voterId, VotePill, windowOf, windowText, type Plan } from './plan';
+import { ApiError } from './api';
+import { AlertButton, alertable } from './alerts';
 import releases from '../../data/releases.json';
+import './party.css';
 
 const CONTACT = (import.meta.env.VITE_MAP_CONTACT as string | undefined) ?? '';
 const REFRESH_MS = 3 * 60_000;
@@ -110,9 +115,9 @@ function readUrl(): {
 
 /** What the map is seen through: a guide's picks, your picks, or a list (yours or someone else's). */
 interface Lens {
-  /** As in the link: a guide id, 'you', 'mine' (your list on this device), or 'l:<list id>'. */
+  /** As in the link: a guide id, 'you', 'mine' (your list on this device), or 'l:<list id>'; 'plan:<id>' travels as ?plan=. */
   id: string;
-  kind: 'guide' | 'you' | 'mine' | 'list';
+  kind: 'guide' | 'you' | 'mine' | 'list' | 'plan';
   title: string;
   line: string;
   url: string | null;
@@ -155,15 +160,18 @@ function badgeFor(r: MapRestaurant, status: Status, date: string, fit: WindowFit
   return exhaustive;
 }
 
-function stateLine(r: MapRestaurant, status: Status, date: string): string {
+/** "two" or "four": the party size the data on screen was read for. */
+const partyWord = (data: Pick<MapData, 'partySize'>) => (data.partySize === 4 ? 'four' : 'two');
+
+function stateLine(r: MapRestaurant, status: Status, date: string, who = 'two'): string {
   const times = freeTimes(r, date);
   switch (status) {
     case 'open':
-      return times?.length ? `Free for two at ${times.join(', ')}.` : 'There is a table for two. The booking page shows the times.';
+      return times?.length ? `Free for ${who} at ${times.join(', ')}.` : `There is a table for ${who}. The booking page shows the times.`;
     case 'full':
-      return 'No table for two left that day.';
+      return `No table for ${who} left that day.`;
     case 'none':
-      return 'No tables for two are shown online for that day.';
+      return `No tables for ${who} are shown online for that day.`;
     case 'closed':
       return 'Closed that day, or not taking bookings online.';
     case 'later': {
@@ -223,22 +231,37 @@ export function App() {
   const [answers, setAnswers] = useState(false);
   const [, tick] = useState(0);
 
-  // Load the world and the data.
+  // The link as it arrived: the page rewrites it (an unknown lens drops out) before the data is in.
+  const arrived = useRef(readUrl());
+  // Tables for 2 or 4 (Track 1, v1.2.0): in the link as ?p=4, set in the time dialog.
+  const [party, setParty] = useState<2 | 4>(() => arrived.current.party);
+  const pickParty = useCallback((n: 2 | 4) => {
+    setParty(n);
+    track('party_set', { party: n });
+  }, []);
+
+  // Load the world once, and the data for the party size (again when it changes, and every few minutes).
   useEffect(() => {
-    Promise.all([World.load(), loadData()])
-      .then(([w, d]) => {
-        setWorld(w);
-        setData(d);
-      })
+    World.load()
+      .then(setWorld)
       .catch((e: Error) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    let live = true;
+    loadData(party)
+      .then((d) => live && setData(d))
+      .catch((e: Error) => live && setError(e.message));
     const timer = setInterval(() => {
-      loadData()
-        .then(setData)
+      loadData(party)
+        .then((d) => live && setData(d))
         .catch(() => {});
       tick((n) => n + 1);
     }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, []);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [party]);
 
   // The day: from the link, else today; a day outside the data falls back to today.
   const day = useMemo(() => {
@@ -283,8 +306,11 @@ export function App() {
   useEffect(() => {
     if (listId) void you.open(listId);
   }, [listId, you.lists.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A dinner plan from ?plan= (plan.tsx): its places are the lens while no other lens is chosen.
+  const [plan, setPlan] = useState<Plan | null>(null);
   // The lens from its id. An id the map does not know (yet) shows every restaurant.
   const lens = useMemo<Lens | null>(() => {
+    if (data && plan && !lensId) return { id: `plan:${plan.id}`, kind: 'plan', title: plan.title || 'Dinner picks', line: '', url: null, by: null, ids: new Set(plan.places) };
     if (!data || !lensId || lensId === 'all') return null;
     const g = data.guides.find((x) => x.id === lensId);
     if (g) return { id: g.id, kind: 'guide', title: g.short, line: g.line, url: g.url, by: null, ids: new Set(data.restaurants.filter((r) => r.g.includes(g.id)).map((r) => r.id)) };
@@ -299,7 +325,7 @@ export function App() {
       return { id: lensId, kind: 'list', title: l.title, line: l.note, url: null, by: own ? null : l.by, ids: new Set(l.places) };
     }
     return null;
-  }, [data, lensId, listId, you.profile, you.lists, you.community, you.opened, picks, favs, saved]);
+  }, [data, lensId, listId, you.profile, you.lists, you.community, you.opened, picks, favs, saved, plan]);
 
   // Signs for the day.
   useEffect(() => {
@@ -435,13 +461,74 @@ export function App() {
     view.selected = selected;
   }, [selected, world, viewRef.current]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The link as it arrived: the page rewrites it (an unknown lens drops out) before the data is in.
-  const arrived = useRef(readUrl());
-  // seam: party is wired by Track 1, planId by Track 3.
-  const [party, setParty] = useState<2 | 4>(() => arrived.current.party);
   const [planId, setPlanId] = useState<string | null>(() => arrived.current.plan);
-  void setParty;
-  void setPlanId;
+  // The plan: read on arrival and on every refresh, so friends' hearts come in. Its day (and time window, party) apply
+  // once, when the page opened from its link. A plan that is gone says so and the map shows every restaurant.
+  const voter = useMemo(voterId, []);
+  const [planNote, setPlanNote] = useState<{ id: string | null; said: string } | null>(null);
+  const closePlanNote = useCallback(() => setPlanNote(null), []);
+  const planApplied = useRef(false);
+  useEffect(() => {
+    if (!planId) return setPlan(null);
+    let live = true;
+    const read = () =>
+      getPlan(planId, voter)
+        .then((p) => {
+          if (!live) return;
+          setPlan(p);
+          if (planApplied.current || planId !== arrived.current.plan) return;
+          planApplied.current = true;
+          if (!arrived.current.date) setDate(p.day);
+          if (p.timeWindow && !arrived.current.time) setTimeWindow(windowOf(p.timeWindow));
+          setParty(p.party);
+        })
+        .catch((e: unknown) => {
+          if (!live || !(e instanceof ApiError) || !e.refused) return; // a network blip keeps the plan as it was
+          setPlanNote({ id: null, said: `${e.message} ${e.hint}` });
+          setPlanId(null);
+        });
+    void read();
+    const timer = setInterval(read, REFRESH_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [planId, voter]);
+  // Choosing another lens leaves the plan.
+  useEffect(() => {
+    if (lensId) setPlanId(null);
+  }, [lensId]);
+  const onVote = useCallback(
+    (rid: string) => {
+      if (!plan) return;
+      const id = plan.id;
+      togglePlanVote(id, rid, voter)
+        .then((v) => {
+          track('plan_vote', { on: v.myVotes.includes(rid) });
+          setPlan((p) => (p && p.id === id ? { ...p, ...v } : p));
+        })
+        .catch((e: unknown) => setPlanNote({ id: null, said: e instanceof ApiError ? `${e.message} ${e.hint}` : 'The heart did not count. Try again.' }));
+    },
+    [plan, voter],
+  );
+  useEffect(() => {
+    setPlanVotes(lens?.kind === 'plan' && plan ? { votes: plan.votes, mine: new Set(plan.myVotes), onToggle: onVote } : null);
+  }, [lens, plan, onVote]);
+  const sharePicks = useCallback(
+    async (ids: string[]) => {
+      if (!day) return;
+      const p = await createPlan(ids, day, windowText(timeWindow), party);
+      track('plan_create', { places: ids.length });
+      setPlan(p);
+      setLens(null);
+      setPlanId(p.id);
+      setSelected(null);
+      setDialog(null);
+      const how = await sharePlan(p.id, p.title);
+      setPlanNote({ id: p.id, said: how === 'shared' ? 'Shared.' : how === 'copied' ? 'Link copied.' : 'Send this link:' });
+    },
+    [day, timeWindow, party],
+  );
 
   // Keep the link in step, so a day and a restaurant can be shared.
   useEffect(() => {
@@ -450,7 +537,7 @@ export function App() {
     if (!OUR_ART) q.set('art', 'sez'); // a reload or a shared link keeps sezlab's art when it was chosen
     if (day !== data.start) q.set('date', day);
     if (selected) q.set('r', selected);
-    if (lens) q.set(lens.kind === 'list' ? 'list' : 'lens', lens.kind === 'list' ? lens.id.slice(2) : lens.id);
+    if (lens && lens.kind !== 'plan') q.set(lens.kind === 'list' ? 'list' : 'lens', lens.kind === 'list' ? lens.id.slice(2) : lens.id);
     if (timeWindow) q.set('time', formatTimeParam(timeWindow));
     if (party === 4) q.set('p', '4');
     else q.delete('p');
@@ -556,8 +643,26 @@ export function App() {
     if (greeted.current || !data || !day) return;
     greeted.current = true;
     const u = arrived.current;
-    if (!you.welcomed && !you.key && !u.r && !u.lens) openWelcome('scene');
+    if (!you.welcomed && !you.key && !u.r && !u.lens && !u.tonight) openWelcome('scene');
   }, [data, day]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tonight (tonight.ts): today, Free only, Near me. Near me already on does not fire its effect, so find you again here.
+  const goTonight = (how: 'chip' | 'link') => {
+    if (!data) return;
+    setDate(tonightDay(data));
+    if (filters.near) locate(true);
+    setFilters(tonightFilters);
+    setQuery('');
+    setSelected(null);
+    track('tonight_tap', { how });
+  };
+  // A /tonight link (?tonight=1) opens Tonight once, when the map is placed.
+  const tonightOnce = useRef(false);
+  useEffect(() => {
+    if (tonightOnce.current || !arrived.current.tonight || !data || !placedOnce) return;
+    tonightOnce.current = true;
+    goTonight('link');
+  }, [data, placedOnce]); // eslint-disable-line react-hooks/exhaustive-deps
   // Community lists load when the picker opens.
   useEffect(() => {
     if (dialog === 'lists' && you.community === null) void you.loadCommunity();
@@ -697,9 +802,14 @@ export function App() {
               lens={lens}
               look={you.account ? cleanLook(you.account.avatar) : (you.profile?.look ?? null)}
               onLists={() => setDialog('lists')}
-              onAll={() => setLens(null)}
+              onAll={() => {
+                setLens(null);
+                setPlanId(null);
+              }}
+              onSharePlan={() => plan && setPlanNote({ id: plan.id, said: 'Send this link:' })}
               onCharacter={() => openWelcome('scene')}
               onMine={() => openWelcome('list')}
+              onTonight={() => goTonight('chip')}
             />
           </TopBar>
 
@@ -712,6 +822,7 @@ export function App() {
                 day={day}
                 status={statusOfR(sel)}
                 timeWindow={timeWindow}
+                party={party}
                 onLens={(id) => {
                   setLens(id);
                   setSelected(null);
@@ -762,6 +873,7 @@ export function App() {
               ⌂
             </button>
           </div>
+          {planNote && <SharePlanBar id={planNote.id} title={plan?.title ?? ''} said={planNote.said} onClose={closePlanNote} />}
           {Date.now() - Date.parse(data.generatedAt) > 6 * 3600_000 && (
             <div className="px toast" role="status">
               These calendars were read {ago(data.generatedAt)}.
@@ -826,6 +938,9 @@ export function App() {
       )}
       {dialog === 'time' && (
         <TimeDialog
+          party={party}
+          shown={data?.partySize === 4 ? 4 : 2}
+          onParty={pickParty}
           current={timeWindow}
           onApply={(w, how) => {
             applyTime(w, how);
@@ -839,7 +954,7 @@ export function App() {
           key={welcomeAt}
           you={you}
           start={welcomeAt}
-          list={{ restaurants: data.restaurants, picks, ids: saved.ids, statusOf: statusOfR, onIds: (ids) => setSaved({ ids }) }}
+          list={{ restaurants: data.restaurants, picks, ids: saved.ids, statusOf: statusOfR, onIds: (ids) => setSaved({ ids }), onShare: sharePicks, shareDay: day === data.start ? 'tonight' : dayLabel(day) }}
           onLens={(id) => {
             frameLens.current = true;
             setRowsFor(id);
@@ -1040,7 +1155,8 @@ function TopBar({ data, day, onPick, onAbout, you, onYou, children }: { data: Ma
  * answers were in the list at the other side of the screen: "It should be more intuitive below the search box, no?").
  * A pick opens the card and closes them; so does a click elsewhere or Escape. The words stay, and the box opens them again.
  */
-/** One tap fills the search with a question people ask (#4b): shown under an empty box while it has focus. */
+/** One tap fills the search with a question people ask (#4b): shown under an empty box while it has focus.
+ * Tonight comes first and sets today, Free only and Near me instead of a search. */
 const QUICK_QUERIES = ['Date night', 'Natural wine', 'Tasting menu', 'Walk-in'] as const;
 
 function Find(p: {
@@ -1063,6 +1179,10 @@ function Find(p: {
   onCharacter: () => void;
   /** Open your list, to add or take off places. */
   onMine: () => void;
+  /** Tonight: today, Free only, Near me (tonight.ts). */
+  onTonight: () => void;
+  /** Show the plan's link again. */
+  onSharePlan: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -1122,11 +1242,16 @@ function Find(p: {
           <span className="showing-label">Showing</span>
           <button className="chip lens" data-on={p.lens ? '' : undefined} aria-haspopup="dialog" onClick={p.onLists} title="What the map shows: pick a list or every restaurant">
             {(p.lens?.kind === 'you' || p.lens?.kind === 'mine') && <Avatar look={p.look} size={18} />}
-            {p.lens ? p.lens.title : 'All places'}
+            <span className="lens-name">{p.lens ? p.lens.title : 'All places'}</span>
           </button>
           {p.lens?.kind === 'mine' && (
             <button className="chip change" onClick={p.onMine}>
               Edit
+            </button>
+          )}
+          {p.lens?.kind === 'plan' && (
+            <button className="chip change plan-share" onClick={p.onSharePlan}>
+              Share
             </button>
           )}
           {p.lens?.kind === 'you' && (
@@ -1143,6 +1268,16 @@ function Find(p: {
       </div>
       {showQuick && (
         <div className="px quick-queries" role="group" aria-label="Try a search">
+          <button
+            className="chip"
+            onClick={() => {
+              setOpen(false);
+              wrap.current?.querySelector<HTMLInputElement>('.search')?.blur(); // a phone puts its keyboard away
+              p.onTonight();
+            }}
+          >
+            {TONIGHT}
+          </button>
           {QUICK_QUERIES.map((q) => (
             <button
               key={q}
@@ -1186,6 +1321,7 @@ function Find(p: {
 function PlaceRow({ r, s, fit, data, day, fav, lead = '', onPick }: { r: MapRestaurant; s: Status; fit: WindowFit; data: MapData; day: string; fav: boolean; lead?: string; onPick: (id: string) => void }) {
   const next = s !== 'open' && r.readable ? firstFree(r, data, day) : null;
   return (
+    <>
     <button className="row" onClick={() => onPick(r.id)}>
       <span className="stud" style={{ background: STATUS_COLOUR[s] }} />
       <span className="who">
@@ -1205,6 +1341,8 @@ function PlaceRow({ r, s, fit, data, day, fav, lead = '', onPick }: { r: MapRest
         {badgeFor(r, s, day, fit)}
       </span>
     </button>
+    <VotePill id={r.id} name={r.name} />
+    </>
   );
 }
 
@@ -1245,7 +1383,7 @@ function DateStrip({ data, day, quick, onPick }: { data: MapData; day: string; q
               aria-pressed={d === day}
               tabIndex={d === day ? 0 : -1}
               aria-label={`${dayLabel(d, { long: true })}: ${open[i]} with a table`}
-              title={`${open[i]} restaurants with a table for two`}
+              title={`${open[i]} restaurants with a table for ${partyWord(data)}`}
               onClick={() => onPick(d, 'click')}
             >
               <div className="wd">{dayLabel(d).slice(0, 3)}</div>
@@ -1312,6 +1450,7 @@ function List(p: ListProps) {
   const f = p.filters;
   const hasMichelin = p.placed.some((x) => x.r.michelin);
   const w = p.timeWindow;
+  const four = p.data.partySize === 4;
   const rows = p.placed
     .map((x) => {
       const s = p.statusOf(x.r);
@@ -1355,7 +1494,16 @@ function List(p: ListProps) {
             <h2>{openCount} free</h2>
           </button>
           {/* The time window (Canberk, Dec 2026): beside the count, the same spot on a phone and a computer. */}
-          <button className="chip time-chip" data-on={w ? '' : undefined} aria-haspopup="dialog" onClick={p.onTime} aria-label={w ? `Time: ${formatTimeLabel(w)}` : undefined} title="When do you want to eat?">
+          {/* Party size rides in the same chip (no new chrome): "4 · Any time"; two, the default, adds nothing. */}
+          <button
+            className="chip time-chip"
+            data-on={w || four ? '' : undefined}
+            aria-haspopup="dialog"
+            onClick={p.onTime}
+            aria-label={four ? `4 people, ${w ? `time ${formatTimeLabel(w)}` : 'any time'}` : w ? `Time: ${formatTimeLabel(w)}` : undefined}
+            title="How many, and when?"
+          >
+            {four ? '4 · ' : ''}
             {w ? formatTimeLabel(w) : 'Any time'} <span aria-hidden="true">▾</span>
           </button>
           {/* Phones: the sheet's own handle; the count before it is the keyboard's way to open and close the sheet. */}
@@ -1365,8 +1513,8 @@ function List(p: ListProps) {
         </div>
         <p className="sum">
           {q
-            ? `${seen.length} of all ${p.placed.length} restaurants match, for two`
-            : `for two, of ${guide ? (guide.kind === 'guide' ? `${seen.length} ${guide.title} picks` : `${seen.length} in “${guide.title}”`) : `${p.placed.length} restaurants`}`}
+            ? `${seen.length} of all ${p.placed.length} restaurants match, for ${partyWord(p.data)}`
+            : `for ${partyWord(p.data)}, of ${guide ? (guide.kind === 'guide' ? `${seen.length} ${guide.title} picks` : `${seen.length} in “${guide.title}”`) : `${p.placed.length} restaurants`}`}
           {hotOpen ? `; ${hotOpen} hard to get` : ''}
           {p.me && !p.me.note ? ', nearest first' : ''} · read {ago(p.data.generatedAt)}
           {guide && !q && (guide.by || guide.url || (guide.kind !== 'guide' && guide.line)) && (
@@ -1522,6 +1670,7 @@ interface CardProps {
   status: Status;
   /** The time window: its first free time is picked, times outside it are lighter. */
   timeWindow: TimeWindow | null;
+  party: 2 | 4;
   saved: boolean;
   onSave: () => void;
   onClose: () => void;
@@ -1624,7 +1773,7 @@ function IgSticker({ ig }: { ig: string }) {
   );
 }
 
-function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose, onDay, onLens, you }: CardProps) {
+function Card({ r, offMap, data, day, status, timeWindow, party, saved, onSave, onClose, onDay, onLens, you }: CardProps) {
   const times = freeTimes(r, day);
   const fit = windowFit(r, status, day, timeWindow);
   const outside = (t: string) => !!timeWindow && (t < timeWindow.from || t > timeWindow.to);
@@ -1653,6 +1802,8 @@ function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose
   const [full, setFull] = useState(false);
   useEffect(() => setFull(false), [r.id]);
   const route = `https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}&travelmode=bicycling`;
+  // A full day can still turn free: Alert me leads, and on the small card the booking page moves under More.
+  const alert = alertable(r, status) && !walkIn(r);
   if (narrow && !full)
     return (
       <section className="px card mini">
@@ -1670,6 +1821,7 @@ function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose
               {KIND_WORD[r.kind] ?? 'Restaurant'} · {r.area}
             </p>
           </div>
+          <VotePill id={r.id} name={r.name} />
           <button className="btn small more" onClick={() => setFull(true)} aria-label="More: site, route, share, save, calendar">
             ···
           </button>
@@ -1698,9 +1850,10 @@ function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose
         )}
         {/* Call sits next to Book (Canberk through Joel, 27 Nov 2026: "add a call option next to reserve, they might not
             see the request so close"): a table booked online an hour ahead may go unseen. */}
-        {((book && !walkIn(r)) || r.phone) && (
+        {(alert || (book && !walkIn(r)) || r.phone) && (
           <div className="mini-actions">
-            {book && !walkIn(r) && (
+            {alert && <AlertButton r={r} date={day} party={party} mini />}
+            {!alert && book && !walkIn(r) && (
               <a className={`btn book${status === 'open' ? ' primary' : ''}`} href={book} target="_blank" rel="noopener" onClick={() => track('book_tap', { status, platform: r.platform })}>
                 <span>
                   {status === 'open' ? `Book${pick ? ` ${pick}` : ''}` : 'Booking page'} on {r.readable ? r.platform : 'their site'}
@@ -1754,6 +1907,7 @@ function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose
                 {saved ? '♥ My list' : '♡ My list'}
               </button>
               {you.account && <AddToList r={r} you={you} />}
+              <VotePill id={r.id} name={r.name} />
             </div>
           </div>
           <p className="where">
@@ -1797,7 +1951,7 @@ function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose
               <b>
                 {dayLabel(day, { long: true })}: {walkIn(r) ? 'walk in' : STATUS_WORD[status].toLowerCase()}
               </b>
-              <span>{stateLine(r, status, day)}</span>
+              <span>{stateLine(r, status, day, partyWord(data))}</span>
               {timeWindow && fit.kind === 'other' && (
                 <span className="window-note">
                   No table between {timeWindow.from} and {timeWindow.to}; other times below.
@@ -1844,6 +1998,7 @@ function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose
             </p>
           )}
           <div className={`actions${r.phone ? ' has-call' : ''}`}>
+            {alert && <AlertButton r={r} date={day} party={party} />}
             {book && !walkIn(r) && (
               <a className={`btn${status === 'open' ? ' primary' : ''}`} href={book} target="_blank" rel="noopener" onClick={() => track('book_tap', { status, platform: r.platform })}>
                 {status === 'open' ? `Book${pick ? ` ${pick}` : ''}` : 'Booking page'} on {r.readable ? r.platform : 'their site'}
@@ -1871,7 +2026,7 @@ function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose
           {r.why && <p className="why">{r.why}</p>}
           {r.readable && (
             <div className="cal">
-              <div className="label">Next nine weeks, for two</div>
+              <div className="label">Next nine weeks, for {partyWord(data)}</div>
               <div className="cal-grid" role="group" aria-label="Pick a day">
                 {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
                   <div key={i} className="h">
@@ -1900,7 +2055,7 @@ function Card({ r, offMap, data, day, status, timeWindow, saved, onSave, onClose
           <p className="meta">
             {walkIn(r)
               ? 'It takes no bookings: you walk in.'
-              : `${r.readable ? `Read from ${r.platform} ${ago(r.readAt)}, for two people.` : `We can't read ${r.platform === 'other' ? 'this booking system' : r.platform} yet.`} Another party size: their booking page shows it. You always book with the restaurant itself.`}
+              : `${r.readable ? `Read from ${r.platform} ${ago(r.readAt)}, for ${partyWord(data)} people.` : `We can't read ${r.platform === 'other' ? 'this booking system' : r.platform} yet.`} Another party size: their booking page shows it. You always book with the restaurant itself.`}
           </p>
           {CONTACT && (
             <p className="meta">
@@ -1927,7 +2082,22 @@ function MoreBar() {
 type DialogKind = 'about' | 'restaurants' | 'lists' | 'welcome' | 'you' | 'time';
 
 /** When do you want to eat: a preset in one tap, or a window of your own. The day stays "any time" in the day strip. */
-function TimeDialog({ current, onApply, onClose }: { current: TimeWindow | null; onApply: (w: TimeWindow | null, how: 'preset' | 'custom' | 'clear') => void; onClose: () => void }) {
+function TimeDialog({
+  party,
+  shown,
+  onParty,
+  current,
+  onApply,
+  onClose,
+}: {
+  party: 2 | 4;
+  /** The party size the data on screen was read for: 2 while the 4-person data is missing or loading. */
+  shown: 2 | 4;
+  onParty: (n: 2 | 4) => void;
+  current: TimeWindow | null;
+  onApply: (w: TimeWindow | null, how: 'preset' | 'custom' | 'clear') => void;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus(), []);
   const [from, setFrom] = useState(current?.from ?? '19:00');
@@ -1937,6 +2107,14 @@ function TimeDialog({ current, onApply, onClose }: { current: TimeWindow | null;
     <div className="scrim" onClick={onClose}>
       <div ref={ref} tabIndex={-1} className="px dialog time-dialog" role="dialog" aria-modal="true" aria-labelledby="time-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="time-title">When do you want to eat?</h2>
+        <div className="party-seg" role="group" aria-label="People">
+          {([2, 4] as const).map((n) => (
+            <button key={n} className="chip" aria-pressed={party === n} onClick={() => onParty(n)}>
+              {n} people
+            </button>
+          ))}
+        </div>
+        {party === 4 && shown !== 4 && <p className="party-note">Tables for four are not read yet; showing tables for two.</p>}
         <div className="chips" role="group" aria-label="Times">
           <button className="chip" aria-pressed={on(null)} onClick={() => onApply(null, 'clear')}>
             Any time

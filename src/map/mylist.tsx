@@ -7,6 +7,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar, type Look } from './avatar';
 import { STATUS_COLOUR, type MapRestaurant, type Status } from './data';
 import { KIND_WORD, loose as fold } from './marks';
+import { ApiError } from './api';
+
+/** A plan holds 2 to 5 places (create_plan). */
+export const PLAN_MIN = 2;
+export const PLAN_MAX = 5;
 
 interface MyListProps {
   look: Look | null;
@@ -21,6 +26,10 @@ interface MyListProps {
   onIds: (ids: string[]) => void;
   /** Show the list on the map. */
   onShow: () => void;
+  /** Share 2 to 5 of the list as a plan for the map's day (plan.tsx); throws an ApiError when it fails. */
+  onShare?: (ids: string[]) => Promise<void>;
+  /** The map's day as the button says it: "tonight" or "Fri 25 Dec". */
+  shareDay?: string;
 }
 
 /** The restaurants a typed name finds that are not on the list yet: names that start with it first. */
@@ -33,8 +42,12 @@ export function namesFor(q: string, restaurants: MapRestaurant[], on: Set<string
     .slice(0, n);
 }
 
-export function MyList({ look, restaurants, suggested, ids, seed, statusOf, onIds, onShow }: MyListProps) {
+export function MyList({ look, restaurants, suggested, ids, seed, statusOf, onIds, onShow, onShare, shareDay = 'tonight' }: MyListProps) {
   const [q, setQ] = useState('');
+  // Picking places to share: null until "Share picks"; then the ticked ids, in list order.
+  const [ticked, setTicked] = useState<string[] | null>(null);
+  const [sharing, setSharing] = useState<'busy' | string | null>(null);
+  const tick = (id: string) => setTicked((t) => (t?.includes(id) ? t.filter((x) => x !== id) : t && t.length < PLAN_MAX ? [...t, id] : t));
   const field = useRef<HTMLInputElement>(null);
   const seeded = useRef(false);
   useEffect(() => {
@@ -50,10 +63,11 @@ export function MyList({ look, restaurants, suggested, ids, seed, statusOf, onId
   const found = namesFor(q, restaurants, on);
   const add = (id: string) => {
     onIds([id, ...ids.filter((x) => x !== id)]);
+    if (ticked && !ticked.includes(id) && ticked.length < PLAN_MAX) setTicked([...ticked, id]);
     setQ('');
     field.current?.focus();
   };
-  const row = (r: MapRestaurant, action: 'add' | 'drop') => (
+  const row = (r: MapRestaurant, action: 'add' | 'drop' | 'tick') => (
     <li key={r.id}>
       <span className="stud" style={{ background: STATUS_COLOUR[statusOf(r)] }} />
       <span className="who">
@@ -63,7 +77,18 @@ export function MyList({ look, restaurants, suggested, ids, seed, statusOf, onId
           {r.area}
         </span>
       </span>
-      {action === 'add' ? (
+      {action === 'tick' ? (
+        <button
+          type="button"
+          className="btn small tick"
+          aria-pressed={ticked!.includes(r.id)}
+          aria-label={`Pick ${r.name}`}
+          disabled={!ticked!.includes(r.id) && ticked!.length >= PLAN_MAX}
+          onClick={() => tick(r.id)}
+        >
+          {ticked!.includes(r.id) ? '✓' : '+'}
+        </button>
+      ) : action === 'add' ? (
         <button type="button" className="btn small" aria-label={`Add ${r.name}`} onClick={() => add(r.id)}>
           + Add
         </button>
@@ -96,7 +121,7 @@ export function MyList({ look, restaurants, suggested, ids, seed, statusOf, onId
       </form>
       {mine.length > 0 ? (
         <ul className="mylist-rows" aria-label="Your list">
-          {mine.map((r) => row(r, 'drop'))}
+          {mine.map((r) => row(r, ticked ? 'tick' : 'drop'))}
         </ul>
       ) : (
         <p className="none">Nothing on it yet.</p>
@@ -109,10 +134,45 @@ export function MyList({ look, restaurants, suggested, ids, seed, statusOf, onId
           </ul>
         </>
       )}
+      {ticked && (
+        <p className={`share-note${sharing && sharing !== 'busy' ? ' problem' : ''}`} role="status">
+          {sharing && sharing !== 'busy' ? sharing : `Pick ${PLAN_MIN} to ${PLAN_MAX} places for ${shareDay}: ${ticked.length} picked.`}
+        </p>
+      )}
       <div className="result-actions">
-        <button className="btn primary" disabled={!mine.length} onClick={onShow}>
-          Show my list on the map
-        </button>
+        {ticked ? (
+          <>
+            <button
+              className="btn primary"
+              disabled={ticked.length < PLAN_MIN || sharing === 'busy'}
+              onClick={async () => {
+                setSharing('busy');
+                try {
+                  await onShare!(ids.filter((id) => ticked.includes(id)));
+                  setSharing(null);
+                } catch (e) {
+                  setSharing(e instanceof ApiError ? `${e.message} ${e.hint}` : 'The plan was not made. Try again.');
+                }
+              }}
+            >
+              {shareDay === 'tonight' ? "Share tonight's picks" : `Share picks for ${shareDay}`}
+            </button>
+            <button className="btn" onClick={() => setTicked(null)}>
+              Back to my list
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="btn primary" disabled={!mine.length} onClick={onShow}>
+              Show my list on the map
+            </button>
+            {onShare && mine.length >= PLAN_MIN && (
+              <button className="btn" onClick={() => setTicked([])}>
+                Share picks
+              </button>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

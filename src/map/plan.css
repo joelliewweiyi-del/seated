@@ -1,0 +1,124 @@
+/* Dinner picks (plan.tsx): the heart pill on a row and the card, the share bar, and picking places in Your list.
+   Kept apart from styles.css; it uses that file's tokens (--ink, --px, --glass-ctl, --hair). */
+
+.vote-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-width: 44px;
+  min-height: 30px;
+  justify-content: center;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass-ctl, rgba(255, 250, 240, 0.8));
+  box-shadow: var(--hair, 0 0 0 1px rgba(43, 39, 51, 0.14));
+  color: var(--ink);
+  font: 600 13px/1 var(--px);
+  cursor: pointer;
+}
+.vote-pill.on {
+  background: #b8322a;
+  color: #fffaf0;
+  box-shadow: none;
+}
+.vote-pill .n {
+  min-width: 1ch;
+  text-align: left;
+}
+
+/* In a list row the pill sits at the right, the badge moves left to make room. */
+li:has(> .vote-pill) {
+  position: relative;
+}
+li:has(> .vote-pill) > .row {
+  padding-right: 66px;
+}
+li:has(> .vote-pill) > .vote-pill {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+
+.mini-head .vote-pill {
+  align-self: center;
+}
+
+.plan-bar {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top-h, 60px) + 10px);
+  z-index: 30;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, calc(100vw - 20px));
+  padding: 8px 8px 8px 14px;
+  font: 500 13px/1.2 var(--text);
+}
+.plan-bar .said {
+  flex: none;
+  font-family: var(--px);
+}
+.plan-bar .plan-link {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--glass-ctl, #fff);
+  box-shadow: var(--hair, 0 0 0 1px rgba(43, 39, 51, 0.14));
+  color: var(--ink);
+  font: 500 13px/1 var(--text);
+}
+.plan-bar .btn {
+  flex: none;
+  margin: 0;
+}
+/* A wide screen: over the map, left of the list panel (.side, 384 px at the right). */
+@media (min-width: 901px) {
+  .plan-bar {
+    left: 16px;
+    transform: none;
+    width: min(560px, calc(100vw - 384px - 48px));
+  }
+}
+@media (max-width: 900px) {
+  /* The Share chip stays small, so the lens chip keeps its name whole. */
+  .chip.change.plan-share {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .find .chip.lens:has(+ .plan-share) {
+    max-width: 48%;
+  }
+  .plan-bar {
+    top: auto;
+    bottom: 96px;
+    flex-wrap: wrap;
+  }
+  .plan-bar .plan-link {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+/* Your list, picking places for a plan. */
+.mylist-rows .btn.tick[aria-pressed='true'] {
+  background: var(--primary);
+  color: #fff;
+}
+.mylist .share-note {
+  margin: 6px 2px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.mylist .share-note.problem {
+  color: #b8322a;
+}
+.dialog .mylist .result-actions .btn + .btn {
+  margin-top: 8px;
+}

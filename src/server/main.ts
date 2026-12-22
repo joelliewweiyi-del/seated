@@ -15,11 +15,12 @@ import { memoryNotifier, ntfyNotifier } from './notify.js';
 import { loadCuratedRestaurants } from './restaurants.js';
 import { addDays, localDate } from './time.js';
 import { runCensus } from './census.js';
-import { buildMapData, loadGuides, loadOptOut, loadPlaces } from './mapData.js';
+import { buildMapData, buildPartyOverlay, loadGuides, loadOptOut, loadPlaces } from './mapData.js';
 import { loadMapFacts } from './mapFacts.js';
 // @ts-expect-error: plain JS module shared with the Vercel function, typed by its JSDoc
 import { classify } from '../../deploy/map/api/classify.mjs';
 import { fetchMyPlaces, syncListWatches } from './myLists.js';
+import { publicAlertsHook } from './alerts.js';
 
 const store = new Store(config.dbPath);
 store.seedRestaurants(loadCuratedRestaurants());
@@ -124,21 +125,30 @@ function mapJson(): string {
   mapCache = { at: Date.now(), body: JSON.stringify(buildMapData({ store, platforms, places, optOut, guides })) };
   return mapCache.body;
 }
+/** data-4.json: the 4-person calendars only (buildPartyOverlay); the page lays them over data.json. */
+let map4Cache: { at: number; body: string } | null = null;
+function map4Json(): string {
+  if (map4Cache && Date.now() - map4Cache.at < 30_000) return map4Cache.body;
+  map4Cache = { at: Date.now(), body: JSON.stringify(buildPartyOverlay(buildMapData({ store, platforms, places, optOut, party: 4 }))) };
+  return map4Cache.body;
+}
 function exportMap(): void {
   if (!config.mapExportDir) return;
   try {
     mkdirSync(config.mapExportDir, { recursive: true });
     mapCache = null;
+    map4Cache = null;
     writeFileSync(`${config.mapExportDir}/data.json`, mapJson());
+    writeFileSync(`${config.mapExportDir}/data-4.json`, map4Json());
   } catch (err) {
     console.error(`[census] export failed: ${err instanceof Error ? err.message : err}`);
   }
 }
 /** Puts data.json in the Vercel Blob store that the hosted map reads. A failed upload leaves the last one online. */
-async function uploadMap(): Promise<void> {
+async function uploadMap(path = 'map/data.json', body = mapJson): Promise<void> {
   if (!config.mapBlobToken || demo) return; // never put the demo's made-up tables on the public map
   try {
-    await put('map/data.json', mapJson(), {
+    await put(path, body(), {
       access: 'public',
       addRandomSuffix: false,
       allowOverwrite: true,
@@ -147,7 +157,7 @@ async function uploadMap(): Promise<void> {
       token: config.mapBlobToken,
     });
   } catch (err) {
-    console.error(`[census] upload failed: ${err instanceof Error ? err.message : err}`);
+    console.error(`[census] upload of ${path} failed: ${err instanceof Error ? err.message : err}; the last one stays online, the next pass tries again.`);
   }
 }
 /**
@@ -168,15 +178,25 @@ async function pingMapApi(): Promise<void> {
   }
 }
 const afterCensus: Array<() => Promise<void> | void> = [];
+afterCensus.push(publicAlertsHook(store, platforms, Boolean(demo) || config.observe)); // demo and observe never push
 let censusRunning = false;
+/** Census passes since start. The 4-person pass runs on the first and then every 4th (about hourly at 15 minutes). */
+let censusPass = 0;
+const PARTY4_EVERY = 4;
 async function census(): Promise<void> {
   if (censusRunning) return;
   censusRunning = true;
   try {
+    censusPass++;
     await runCensus({ store, platforms, optOut, notifier, log: (l) => console.log(l) });
+    // Calendar and the next 3 days of times only: about 12% on top of the 2-person pass, once an hour.
+    const party4 = (censusPass - 1) % PARTY4_EVERY === 0;
+    if (party4) await runCensus({ store, platforms, optOut, party: 4, farSlots: false, log: (l) => console.log(l) });
     mapCache = null;
+    map4Cache = null;
     exportMap();
     await uploadMap();
+    if (party4) await uploadMap('map/data-4.json', map4Json);
     await pingMapApi();
     for (const hook of afterCensus) {
       try {
@@ -255,6 +275,7 @@ if (config.demo) {
 
 // The public map (dist/map, built by `npm run build`): a static page plus its data, read-only.
 app.get('/map/data.json', (c) => c.body(mapJson(), 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }));
+app.get('/map/data-4.json', (c) => c.body(map4Json(), 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }));
 // The map's AI search, as on seated.food (/api/classify): Jev with TYPESAFE_API_KEY, else the labelled keyword stand-in.
 const mapFacts = loadMapFacts();
 app.get('/map/api/classify', async (c) => {

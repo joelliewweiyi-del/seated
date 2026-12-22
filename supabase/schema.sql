@@ -288,9 +288,285 @@ end $$;
 
 -- ── Track 2: Public table-drop alerts (seated.alerts) ────────────────────────────────────────────────────────
 -- [TRACK-2-ALERTS]
+-- "Alert me" on a full day: the browser's Web Push subscription for one restaurant, day and party. No account: the
+-- device holds a random token and we keep its SHA-256 only. The radar on the Mac mini reads the alerts with its own
+-- secret (seated.radar_config keeps its SHA-256, like a character key), pushes when a census read finds the day free,
+-- and deletes what it pushed. Hard caps keep it small: 10 open alerts a device, 30 new a connection an hour, 300 in all.
+-- Endpoints are short-lived and are not in the nightly backup (src/server/apiBackup.ts names its tables).
+create table if not exists seated.alerts (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id text not null check (restaurant_id ~ '^[a-z0-9][a-z0-9-]{0,48}$'),
+  date date not null,
+  party int not null check (party in (2, 4)),
+  endpoint text not null check (char_length(endpoint) <= 500),
+  p256dh text not null check (char_length(p256dh) <= 200),
+  auth text not null check (char_length(auth) <= 100),
+  device_hash bytea not null,
+  ip_hash bytea,
+  created_at timestamptz not null default now(),
+  unique (device_hash, restaurant_id, date, party)
+);
+create index if not exists alerts_ip on seated.alerts (ip_hash, created_at);
+
+create table if not exists seated.radar_config (
+  key text primary key,
+  value_hash bytea not null
+);
+
+alter table seated.alerts enable row level security;
+alter table seated.radar_config enable row level security;
+revoke all on seated.alerts, seated.radar_config from public, anon, authenticated;
+
+-- Restaurant days are Amsterdam days (CLAUDE.md hard rule 4); the database clock is UTC.
+create or replace function seated.today() returns date
+language sql stable as $$
+  select (now() at time zone 'Europe/Amsterdam')::date
+$$;
+
+create or replace function seated.device(p text) returns bytea
+language plpgsql stable set search_path = seated, extensions as $$
+begin
+  if p is null or p !~ '^[A-Za-z0-9_-]{16,64}$' then
+    raise exception 'This device has no alert token.' using errcode = 'P0001', hint = 'Reload the page and set the alert again.';
+  end if;
+  return seated.sha('seated-device:' || p);
+end $$;
+
+create or replace function seated.radar_ok(p_secret text) returns void
+language plpgsql stable set search_path = seated, extensions as $$
+begin
+  if p_secret is null or not exists (select from seated.radar_config where key = 'alerts_secret' and value_hash = seated.sha(p_secret)) then
+    raise exception 'Wrong radar secret.' using errcode = 'P0001', hint = 'Set SEATED_ALERTS_SECRET on the radar to the secret scripts/api-schema.ts stored.';
+  end if;
+end $$;
+
+create or replace function seated.alert_json(a seated.alerts) returns json
+language sql stable as $$
+  select json_build_object('id', a.id, 'restaurantId', a.restaurant_id, 'date', a.date, 'party', a.party)
+$$;
+
+create or replace function public.add_alert(p_device text, p_restaurant text, p_date date, p_party int, p_endpoint text, p_p256dh text, p_auth text)
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  dev bytea := seated.device(p_device);
+  ip bytea := seated.client();
+  a seated.alerts;
+begin
+  if p_restaurant is null or p_restaurant !~ '^[a-z0-9][a-z0-9-]{0,48}$' then
+    raise exception 'Alerts are for Seated restaurants only.' using errcode = 'P0001', hint = 'Set the alert from a restaurant on the map.';
+  end if;
+  if p_date is null or p_date < seated.today() or p_date > seated.today() + 65 then
+    raise exception 'Alerts are for the coming nine weeks only.' using errcode = 'P0001', hint = 'Pick a day on the map from today on.';
+  end if;
+  if p_party is null or p_party not in (2, 4) then
+    raise exception 'Alerts are for 2 or 4 people.' using errcode = 'P0001', hint = 'Pick 2 or 4 people.';
+  end if;
+  if p_endpoint is null or p_endpoint !~ '^https://' or char_length(p_endpoint) > 500
+     or char_length(coalesce(p_p256dh, '')) not between 1 and 200 or char_length(coalesce(p_auth, '')) not between 1 and 100 then
+    raise exception 'This browser gave no usable push address.' using errcode = 'P0001', hint = 'Allow notifications for seated.food and try again.';
+  end if;
+  delete from seated.alerts where date < seated.today();
+  -- The same alert again (a new push address, say) replaces the old one and counts once.
+  update seated.alerts set endpoint = p_endpoint, p256dh = p_p256dh, auth = p_auth
+  where device_hash = dev and restaurant_id = p_restaurant and date = p_date and party = p_party
+  returning * into a;
+  if found then return seated.alert_json(a); end if;
+  if (select count(*) from seated.alerts where device_hash = dev) >= 10 then
+    raise exception 'This device has 10 alerts already.' using errcode = 'P0001', hint = 'Remove an alert you no longer need, then try again.';
+  end if;
+  if (select count(*) from seated.alerts where ip_hash = ip and created_at > now() - interval '1 hour') >= 30 then
+    raise exception 'Too many new alerts from this connection in the last hour.' using errcode = 'P0001', hint = 'Try again in an hour.';
+  end if;
+  if (select count(*) from seated.alerts) >= 300 then
+    raise exception 'Seated has as many alerts as it can watch right now.' using errcode = 'P0001', hint = 'Try again in a few days, or check the map yourself.';
+  end if;
+  insert into seated.alerts (restaurant_id, date, party, endpoint, p256dh, auth, device_hash, ip_hash)
+  values (p_restaurant, p_date, p_party, p_endpoint, p_p256dh, p_auth, dev, ip)
+  returning * into a;
+  return seated.alert_json(a);
+end $$;
+
+create or replace function public.remove_alert(p_device text, p_restaurant text, p_date date, p_party int)
+returns boolean language plpgsql security definer set search_path = seated, extensions as $$
+begin
+  delete from seated.alerts
+  where device_hash = seated.device(p_device) and restaurant_id = p_restaurant and date = p_date and party = p_party;
+  return found;
+end $$;
+
+create or replace function public.my_alerts(p_device text)
+returns json language sql stable security definer set search_path = seated, extensions as $$
+  select coalesce(json_agg(seated.alert_json(a) order by a.date, a.restaurant_id), '[]'::json)
+  from seated.alerts a where a.device_hash = seated.device(p_device) and a.date >= seated.today()
+$$;
+
+create or replace function public.radar_alerts(p_secret text)
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+begin
+  perform seated.radar_ok(p_secret);
+  delete from seated.alerts where date < seated.today();
+  return coalesce((select json_agg(json_build_object('id', a.id, 'restaurantId', a.restaurant_id, 'date', a.date, 'party', a.party,
+    'endpoint', a.endpoint, 'p256dh', a.p256dh, 'auth', a.auth, 'createdAt', a.created_at) order by a.created_at) from seated.alerts a), '[]'::json);
+end $$;
+
+create or replace function public.radar_alert_done(p_secret text, p_ids uuid[])
+returns int language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  n int;
+begin
+  perform seated.radar_ok(p_secret);
+  delete from seated.alerts where id = any (coalesce(p_ids, '{}'));
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+revoke all on function public.add_alert(text, text, date, int, text, text, text), public.remove_alert(text, text, date, int),
+  public.my_alerts(text), public.radar_alerts(text), public.radar_alert_done(text, uuid[]) from public;
+grant execute on function public.add_alert(text, text, date, int, text, text, text), public.remove_alert(text, text, date, int),
+  public.my_alerts(text), public.radar_alerts(text), public.radar_alert_done(text, uuid[]) to anon, authenticated;
 
 -- ── Track 3: Shareable dinner plans & votes (seated.plans) ───────────────────────────────────────────────────
 -- [TRACK-3-PLANS]
+-- A plan is 2 to 5 restaurants for one evening, shared as ?plan=<id>; friends heart the ones they like. No accounts:
+-- a vote counts once per device (a random id the page keeps, stored hashed), so friends on one Wi-Fi each count.
+-- Only counts leave the database, never who voted. A plan lives until two days after its evening.
+create table if not exists seated.plans (
+  id text primary key check (id ~ '^[0-9a-hjkmnp-tv-z]{8}$'),
+  title text not null default '' check (char_length(title) <= 60),
+  day date not null,
+  time_window text check (time_window is null or time_window ~ '^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$'),
+  party int not null default 2 check (party in (2, 4)),
+  places text[] not null check (cardinality(places) between 2 and 5),
+  ip_hash bytea,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index if not exists plans_ip on seated.plans (ip_hash, created_at);
+
+create table if not exists seated.plan_votes (
+  plan_id text not null references seated.plans (id) on delete cascade,
+  restaurant_id text not null,
+  voter_hash bytea not null,
+  created_at timestamptz not null default now(),
+  primary key (plan_id, restaurant_id, voter_hash)
+);
+
+alter table seated.plans enable row level security;
+alter table seated.plan_votes enable row level security;
+revoke all on seated.plans, seated.plan_votes from public, anon, authenticated;
+
+-- 8 characters of lowercase Crockford base32 (40 bits): short enough for a chat message, too many to guess.
+create or replace function seated.new_plan_id() returns text
+language plpgsql volatile set search_path = seated, extensions as $$
+declare
+  alphabet constant text := '0123456789abcdefghjkmnpqrstvwxyz';
+  b bytea;
+  k text;
+begin
+  loop
+    b := extensions.gen_random_bytes(8);
+    k := '';
+    for i in 0..7 loop
+      k := k || substr(alphabet, (get_byte(b, i) % 32) + 1, 1);
+    end loop;
+    exit when not exists (select from seated.plans where id = k);
+  end loop;
+  return k;
+end $$;
+
+-- The plan as the page reads it: counts per restaurant, and which of them this device hearted.
+create or replace function seated.plan_json(p seated.plans, p_voter text) returns json
+language sql stable set search_path = seated, extensions as $$
+  select json_build_object('id', p.id, 'title', p.title, 'day', p.day, 'timeWindow', p.time_window, 'party', p.party,
+    'places', p.places, 'expiresAt', p.expires_at,
+    'votes', coalesce((select json_object_agg(restaurant_id, n) from (
+      select restaurant_id, count(*) n from seated.plan_votes where plan_id = p.id group by restaurant_id) v), '{}'::json),
+    'myVotes', coalesce((select json_agg(restaurant_id order by restaurant_id) from seated.plan_votes
+      where plan_id = p.id and p_voter is not null and voter_hash = seated.sha('seated-voter:' || p_voter)), '[]'::json))
+$$;
+
+create or replace function seated.live_plan(p_id text) returns seated.plans
+language plpgsql stable set search_path = seated, extensions as $$
+declare
+  p seated.plans;
+begin
+  select * into p from seated.plans where id = lower(trim(coalesce(p_id, '')));
+  if not found then
+    raise exception 'This plan does not exist.' using errcode = 'P0001', hint = 'Check the link, or ask for a new one.';
+  end if;
+  if p.expires_at <= now() then
+    raise exception 'This plan has ended.' using errcode = 'P0001', hint = 'Its evening is over: make a new plan from your list.';
+  end if;
+  return p;
+end $$;
+
+create or replace function public.create_plan(p_places text[], p_day date, p_time_window text default null, p_party int default 2,
+  p_title text default '')
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  ip bytea := seated.client();
+  places_ text[] := seated.clean_places(p_places);
+  t text := regexp_replace(trim(coalesce(p_title, '')), '\s+', ' ', 'g');
+  p seated.plans;
+begin
+  if cardinality(places_) < 2 or cardinality(places_) > 5 then
+    raise exception 'A plan holds 2 to 5 restaurants.' using errcode = 'P0001', hint = 'Tick 2 to 5 places on your list.';
+  end if;
+  if p_day is null or p_day < seated.today() or p_day > seated.today() + 100 then
+    raise exception 'A plan needs a day from today on.' using errcode = 'P0001', hint = 'Pick a day on the map first.';
+  end if;
+  if coalesce(p_party, 2) not in (2, 4) then
+    raise exception 'A plan is for 2 or 4 people.' using errcode = 'P0001', hint = 'Nothing to do: the page sends this itself.';
+  end if;
+  if p_time_window is not null and p_time_window !~ '^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$' then
+    raise exception 'A time window reads HH:mm-HH:mm.' using errcode = 'P0001', hint = 'Nothing to do: the page sends this itself.';
+  end if;
+  if char_length(t) > 60 then
+    raise exception 'A plan name holds at most 60 characters.' using errcode = 'P0001', hint = 'Shorten the name.';
+  end if;
+  if (select count(*) from seated.plans where ip_hash = ip and created_at > now() - interval '1 hour') >= 20 then
+    raise exception 'Too many new plans from this connection in the last hour.'
+      using errcode = 'P0001', hint = 'Try again in an hour, or share a plan you already made.';
+  end if;
+  insert into seated.plans (id, title, day, time_window, party, places, ip_hash, expires_at)
+  values (seated.new_plan_id(), t, p_day, p_time_window, coalesce(p_party, 2), places_, ip,
+    ((p_day + 2)::timestamp at time zone 'UTC'))
+  returning * into p;
+  return seated.plan_json(p, null);
+end $$;
+
+create or replace function public.get_plan(p_id text, p_voter text default null)
+returns json language plpgsql stable security definer set search_path = seated, extensions as $$
+begin
+  return seated.plan_json(seated.live_plan(p_id), p_voter);
+end $$;
+
+create or replace function public.toggle_plan_vote(p_id text, p_restaurant text, p_voter text)
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  p seated.plans := seated.live_plan(p_id);
+  who bytea;
+  j json;
+begin
+  if p_voter is null or p_voter !~ '^[A-Za-z0-9_-]{16,64}$' then
+    raise exception 'This device has no voter id.' using errcode = 'P0001', hint = 'Reload the page: it makes one itself.';
+  end if;
+  if not coalesce(p_restaurant = any (p.places), false) then
+    raise exception 'This restaurant is not in the plan.' using errcode = 'P0001', hint = 'Heart one of the plan''s places.';
+  end if;
+  who := seated.sha('seated-voter:' || p_voter);
+  delete from seated.plan_votes where plan_id = p.id and restaurant_id = p_restaurant and voter_hash = who;
+  if not found then
+    insert into seated.plan_votes (plan_id, restaurant_id, voter_hash) values (p.id, p_restaurant, who);
+  end if;
+  j := seated.plan_json(p, p_voter);
+  return json_build_object('votes', j -> 'votes', 'myVotes', j -> 'myVotes');
+end $$;
+
+revoke all on function public.create_plan(text[], date, text, int, text), public.get_plan(text, text),
+  public.toggle_plan_vote(text, text, text) from public;
+grant execute on function public.create_plan(text[], date, text, int, text), public.get_plan(text, text),
+  public.toggle_plan_vote(text, text, text) to anon, authenticated;
 
 -- Only the API is callable from outside.
 revoke all on all functions in schema seated from public, anon, authenticated;

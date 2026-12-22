@@ -1,7 +1,7 @@
 // The map's data: what the census and the radar know, per restaurant and day (built by src/server/mapData.ts).
-import type { DayCode, MapData, MapRestaurant } from '../server/mapData';
+import type { DayCode, MapData, MapRestaurant, PartyOverlay } from '../server/mapData';
 
-export type { DayCode, MapData, MapRestaurant };
+export type { DayCode, MapData, MapRestaurant, PartyOverlay };
 
 /** The default lens: Joel's curated list (data/map-guides.json, Joel 15 Nov 2026). '?lens=all' shows every restaurant. */
 export const CURATED = 'seated';
@@ -101,10 +101,49 @@ export function ago(iso: string | null, now = Date.now()): string {
   return `${Math.round(h / 24)} d ago`;
 }
 
-export async function loadData(url = './data.json'): Promise<MapData> {
+async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`data.json answered ${res.status}`);
-  return (await res.json()) as MapData;
+  if (!res.ok) throw new Error(`${url.replace('./', '')} answered ${res.status}`);
+  return (await res.json()) as T;
+}
+
+/** data.json is the same for both party sizes: switching 2 and 4 reuses it within this window (the page refreshes every 3 min). */
+const BASE_MAX_AGE_MS = 2.5 * 60_000;
+let base: { at: number; data: Promise<MapData> } | null = null;
+
+/**
+ * The map's data for 2 or 4 people. For 4 the 4-person calendars (data-4.json, read about hourly) are laid over
+ * data.json. Without them (not read yet, or another day's file) the 2-person data comes back: `partySize` says which.
+ */
+export async function loadData(party: 2 | 4 = 2): Promise<MapData> {
+  if (!base || Date.now() - base.at > BASE_MAX_AGE_MS) {
+    const data = fetchJson<MapData>('./data.json');
+    base = { at: Date.now(), data };
+    data.catch(() => (base = null));
+  }
+  const full = await base.data;
+  if (party !== 4) return full;
+  try {
+    return mergePartyOverlay(full, await fetchJson<PartyOverlay>('./data-4.json'));
+  } catch {
+    return full;
+  }
+}
+
+/** data.json with another party size's calendars: names, places, guides and photos stay; d, t, book, link, win, readAt swap. */
+export function mergePartyOverlay(full: MapData, overlay: PartyOverlay): MapData {
+  if (overlay.v !== 1 || overlay.start !== full.start || overlay.days !== full.days) return full;
+  const by = new Map(overlay.restaurants.map((r) => [r.id, r]));
+  return {
+    ...full,
+    partySize: overlay.partySize,
+    restaurants: full.restaurants.map((r) => {
+      const o = by.get(r.id);
+      // A restaurant the overlay does not know (added since) is unknown for this party, never its 2-person days.
+      if (!o) return { ...r, d: '?'.repeat(full.days), t: {}, book: {}, win: null, readAt: null };
+      return { ...r, d: o.d, t: o.t, book: o.book, link: o.link, win: o.win, readAt: o.readAt };
+    }),
+  };
 }
 
 /** A number as people say it: "+31203379680" reads "020 337 9680", a mobile "06 1234 5678". */

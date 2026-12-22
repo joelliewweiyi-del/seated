@@ -1,0 +1,60 @@
+/* "Alert me" (alerts.tsx). The word on top, the honest line under it, inside the button so it costs no row. */
+.btn.alert-btn {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 44px;
+}
+.btn.alert-btn small {
+  font: 500 11px/1.25 var(--text);
+  opacity: 0.85;
+}
+/* Set: solid sun, like the other pressed states. */
+.btn.alert-btn.on {
+  background: var(--sun);
+  color: var(--ink);
+}
+.btn.alert-btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.card.mini .alert-btn {
+  border-radius: 16px;
+}
+.alert-error {
+  margin: 6px 0 0;
+  font: 500 13px/1.35 var(--text);
+  color: #9b2c1f;
+}
+.mini-actions + .alert-error,
+.mini-actions .alert-error {
+  flex-basis: 100%;
+}
+.alert-scrim {
+  z-index: 30;
+}
+.alert-steps {
+  margin: 10px 0;
+  padding-left: 22px;
+}
+.alert-steps li {
+  margin: 6px 0;
+}
+.alert-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.mini-actions:has(.alert-error) {
+  flex-wrap: wrap;
+}
+/* The whole card: Alert me takes the first row, the booking page (and Call) the second. */
+.actions > .btn.alert-btn.alert-btn,
+.actions > .alert-error {
+  grid-column: 1 / -1;
+}
+.actions > .btn.alert-btn + .btn.btn {
+  grid-column: 1 / -1;
+}
+.actions.has-call > .btn.alert-btn + .btn.btn {
+  grid-column: 1 / 3;
+}

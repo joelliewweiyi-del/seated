@@ -17,7 +17,7 @@
   },
   "bak": {
     "ig": "bakrestaurant",
-    "photo": null,
+    "photo": "https://bakrestaurant.nl/wp-content/uploads/bak-inside27.jpg",
     "from": "https://bakrestaurant.nl/"
   },
   "bar-centraal": {
@@ -28,7 +28,8 @@
   "barracuda": {
     "ig": "restaurant_barracuda_amsterdam",
     "photo": null,
-    "from": "https://www.barracuda.amsterdam/"
+    "from": "https://www.barracuda.amsterdam/",
+    "fixed": true
   },
   "bisous": {
     "ig": "bisous__official",
@@ -49,12 +50,14 @@
   "bon-burger": {
     "ig": "bonburgerbar",
     "photo": null,
-    "from": "https://www.bonburger.nl/"
+    "from": "https://www.bonburger.nl/",
+    "fixed": true
   },
   "bon-burger-noord": {
     "ig": null,
     "photo": null,
-    "from": "https://www.bonburgernoord.nl/"
+    "from": "https://www.bonburgernoord.nl/",
+    "fixed": true
   },
   "boon-de-koot": {
     "ig": "boonendekoot",
@@ -83,18 +86,19 @@
   },
   "cafe-de-klepel": {
     "ig": "cafe_deklepel",
-    "photo": null,
+    "photo": "https://cdn.prod.website-files.com/65f718096d9c702c9b321e23/66c709b887b34b41884873e6__MG_4959.jpg",
     "from": "https://cafedeklepel.nl/"
   },
   "cafe-modern": {
     "ig": "cafemodernamsterdam",
-    "photo": null,
+    "photo": "https://modernamsterdam.nl/wp-content/uploads/kluis-liggend.jpg",
     "from": "https://modernamsterdam.nl/"
   },
   "cafe-parlotte": {
     "ig": "cafe_parlotte",
     "photo": null,
-    "from": "https://www.parlotte.nl/"
+    "from": "https://www.parlotte.nl/",
+    "fixed": true
   },
   "cafe-restaurant-amsterdam": {
     "ig": "caferestaurantamsterdam",
@@ -108,18 +112,20 @@
   },
   "calisto": {
     "ig": null,
-    "photo": null,
+    "photo": "https://calistoamsterdam.nl/cms/assets/cea883c3-df0b-404b-ab04-2731a7b69654?key=optimized",
     "from": "https://calistoamsterdam.nl/"
   },
   "carmen": {
     "ig": "carmen.amsterdam",
     "photo": null,
-    "from": "https://www.carmenamsterdam.com/"
+    "from": "https://www.carmenamsterdam.com/",
+    "fixed": true
   },
   "choux": {
     "ig": "chouxrestaurant",
     "photo": null,
-    "from": "https://choux.nl/"
+    "from": "https://choux.nl/",
+    "fixed": true
   },
   "christiaan-smit": {
     "ig": "christiaansmit.amsterdam",
@@ -134,7 +140,7 @@
   },
   "copain": {
     "ig": "copain.restaurant",
-    "photo": null,
+    "photo": "https://images.squarespace-cdn.com/content/6ad5468b56b42e4e865911b8/b89507ef-8242-4220-9880-110d80b63eae/DSCF8735.jpg?format=2500w",
     "from": "https://www.copain.amsterdam/"
   },
   "cornerstore": {
@@ -146,17 +152,20 @@
   "cue": {
     "ig": "cue_amsterdam",
     "photo": null,
-    "from": "https://www.cue-amsterdam.com/"
+    "from": "https://www.cue-amsterdam.com/",
+    "fixed": true
   },
   "dame-aan-de-kade": {
     "ig": "dameaandekade",
     "photo": null,
-    "from": "https://www.dameaandekade.nl/"
+    "from": "https://www.dameaandekade.nl/",
+    "fixed": true
   },
   "de-kas": {
     "ig": "restaurantdekas",
     "photo": null,
-    "from": "https://restaurantdekas.com/"
+    "from": "https://restaurantdekas.com/",
+    "fixed": true
   },
   "elan": {
     "ig": "elan.amsterdam",
@@ -183,7 +192,7 @@
   },
   "fa-pekelhaaring": {
     "ig": "firmapekelhaaring",
-    "photo": null,
+    "photo": "https://pekelhaaring.nl/wp-content/uploads/2025/12/PH1.jpeg",
     "from": "https://pekelhaaring.nl/"
   },
   "flore": {
@@ -199,12 +208,14 @@
   "fuku-ramen": {
     "ig": "fuku_ramen_amsterdam",
     "photo": null,
-    "from": "https://www.fukuramenamsterdam.com/"
+    "from": "https://www.fukuramenamsterdam.com/",
+    "fixed": true
   },
   "gebr-hartering": {
     "ig": "gebrhartering",
     "photo": null,
-    "from": "https://www.gebr-hartering.nl/"
+    "from": "https://www.gebr-hartering.nl/",
+    "fixed": true
   },
   "gitane": {
     "ig": "gitane_amsterdam",
@@ -223,7 +234,7 @@
   },
   "hotel-de-goudfazant": {
     "ig": null,
-    "photo": null,
+    "photo": "https://hoteldegoudfazant.nl/wp-content/uploads/HOME_LIGGEND-2048x1358.jpg",
     "from": "https://hoteldegoudfazant.nl/"
   },
   "ikaria-park": {
@@ -289,13 +300,14 @@
   },
   "nk-thai-noodles": {
     "ig": "nkthainoodles",
-    "photo": null,
+    "photo": "https://nkthainoodles.nl/wp-content/uploads/2023/11/LR-7340-scaled.jpg",
     "from": "https://nkthainoodles.nl/"
   },
   "nnea": {
     "ig": "nnea_amsterdam",
     "photo": null,
-    "from": "https://www.nneapizza.com/"
+    "from": "https://www.nneapizza.com/",
+    "fixed": true
   },
   "omi": {
     "ig": "omi.amsterdam",
@@ -310,7 +322,7 @@
   },
   "restaurant-kyo": {
     "ig": "kyorestaurant",
-    "photo": null,
+    "photo": "https://restaurantkyo.nl/assets/images/other/unadon-600x400.jpg",
     "from": "https://restaurantkyo.nl/"
   },
   "restobar-massalia": {
@@ -320,17 +332,17 @@
   },
   "rijsel": {
     "ig": null,
-    "photo": null,
+    "photo": "https://rijsel.com/wp-content/uploads/2020/01/Gorgeous-recipes-show-avocado-slices-arranged-in-swirls4-1@2x-2.png",
     "from": "https://rijsel.com/"
   },
   "roef": {
     "ig": "roef.amsterdam",
-    "photo": null,
+    "photo": "https://roef-amsterdam.nl/wp-content/uploads/february092026-roef-ninaslagmolen-studiobrug-32.jpg",
     "from": "https://roef-amsterdam.nl/"
   },
   "roux": {
     "ig": "roux.amsterdam",
-    "photo": null,
+    "photo": "https://static.wixstatic.com/media/525ffe_df0b645becb24437800d50b828fc5574~mv2.jpg/v1/fit/w_960,h_1280,q_90,enc_avif,quality_auto/525ffe_df0b645becb24437800d50b828fc5574~mv2.jpg",
     "from": "https://www.restaurantroux.nl/"
   },
   "salmuera": {
@@ -387,11 +399,12 @@
   "toet": {
     "ig": "toet.amsterdam",
     "photo": null,
-    "from": "https://www.toetamsterdam.nl/"
+    "from": "https://www.toetamsterdam.nl/",
+    "fixed": true
   },
   "toscanini": {
     "ig": "toscaninirestaurant",
-    "photo": null,
+    "photo": "https://restauranttoscanini.nl/wp-content/uploads/toscanini-1985-2048x1394.jpg",
     "from": "https://restauranttoscanini.nl/"
   },
   "troef": {
@@ -431,7 +444,8 @@
   "watergang": {
     "ig": null,
     "photo": null,
-    "from": "https://restaurantwatergang.nl/"
+    "from": "https://restaurantwatergang.nl/",
+    "fixed": true
   },
   "weinlokal-stern": {
     "ig": "weinlokalstern",

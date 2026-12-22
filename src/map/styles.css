@@ -2519,9 +2519,16 @@ a {
   gap: 6px;
   white-space: nowrap;
   max-width: 44%;
+  min-width: 0;
+  overflow: hidden;
+  padding-right: 26px; /* the caret sits at 9 to 17 px from the right: the name stops 9 px before it */
+  min-height: 38px;
+}
+/* The name ellipsizes inside its own box: the chip's overflow clips at its padding, under the caret. */
+.find .chip.lens .lens-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-height: 38px;
 }
 .find .chip.change,
 .find .chip.all {

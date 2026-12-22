@@ -48,6 +48,10 @@ export interface CensusOptions {
   log?: (line: string) => void;
   /** Tells the user once when a restaurant has failed for CENSUS_ALERT_MS. No notifier, no alert. */
   notifier?: Notifier;
+  /** Party size read (Track 1, v1.2.0: 2 or 4). Only the 2-person census keeps census_reads and its 24 h alert. */
+  party?: number;
+  /** False: calendar plus the next TIMES_DAYS days of times only, no far-day rotation (the hourly 4-person pass). */
+  farSlots?: boolean;
 }
 
 export interface CensusResult {
@@ -84,9 +88,11 @@ export async function readRestaurant(
   r: RestaurantRow,
   today: string,
   before: DayStateRow[] = [],
+  party = CENSUS_PARTY,
+  farSlots = true,
 ): Promise<DayStateRow[]> {
   const dates = censusDates(today);
-  const states = await withTimeout(platform.calendar!(r, dates, CENSUS_PARTY), 'calendar');
+  const states = await withTimeout(platform.calendar!(r, dates, party), 'calendar');
   const prev = new Map(before.map((b) => [b.date, b]));
   const near = addDays(today, TIMES_DAYS - 1);
   const shown = addDays(today, CENSUS_DAYS - 1);
@@ -94,7 +100,7 @@ export async function readRestaurant(
   const far = open
     .filter((d) => d > near)
     .sort((a, b) => (prev.get(a)?.timesAt ?? '').localeCompare(prev.get(b)?.timesAt ?? '') || a.localeCompare(b))
-    .slice(0, TIMES_FAR_PER_PASS);
+    .slice(0, farSlots ? TIMES_FAR_PER_PASS : 0);
   const toRead = new Set([...open.filter((d) => d <= near), ...far]);
   const rows: DayStateRow[] = [];
   for (const date of dates) {
@@ -104,7 +110,7 @@ export async function readRestaurant(
     let timesAt: string | null = null;
     if (toRead.has(date)) {
       // A failed slot read leaves the times unknown; the day stays open, as the calendar said.
-      times = await withTimeout(platform.getSlots(r, date, CENSUS_PARTY), 'slots')
+      times = await withTimeout(platform.getSlots(r, date, party), 'slots')
         .then((slots) => slots.filter((s) => s.open).map((s) => s.time))
         .catch(() => null);
     } else if (state === 'open' && prev.get(date)?.times) {
@@ -120,21 +126,25 @@ export async function runCensus(o: CensusOptions): Promise<CensusResult> {
   const now = o.now ?? (() => new Date());
   const today = localDate(now());
   const targets = censusTargets(o.store.listRestaurants(), o.platforms, o.optOut, o.city);
+  const party = o.party ?? CENSUS_PARTY;
+  // census_reads is keyed by restaurant only: it is the 2-person health. Another party size never writes it, so a
+  // failed 4-person read never makes the 2-person map stale or sets off its alert.
+  const main = party === CENSUS_PARTY;
   let failed = 0;
   for (const r of targets) {
     const at = now().toISOString();
     try {
-      const rows = await readRestaurant(o.platforms[r.platform]!, r, today, o.store.dayStates(CENSUS_PARTY, today, r.id));
-      o.store.saveDayStates(r.id, CENSUS_PARTY, at, rows, today);
-      o.store.markCensusRead(r.id, at, null);
+      const rows = await readRestaurant(o.platforms[r.platform]!, r, today, o.store.dayStates(party, today, r.id), party, o.farSlots ?? true);
+      o.store.saveDayStates(r.id, party, at, rows, today);
+      if (main) o.store.markCensusRead(r.id, at, null);
     } catch (err) {
       failed++;
-      o.store.markCensusRead(r.id, at, err instanceof Error ? err.message : String(err));
+      if (main) o.store.markCensusRead(r.id, at, err instanceof Error ? err.message : String(err));
     }
   }
   o.store.forgetDayStatesBefore(today);
-  o.log?.(`[census] ${targets.length} restaurants read for the map, ${failed} failed`);
-  if (o.notifier) await alertFailing(o, targets, now());
+  o.log?.(`[census] ${targets.length} restaurants read for the map${main ? '' : ` (${party} people)`}, ${failed} failed`);
+  if (o.notifier && main) await alertFailing(o, targets, now());
   return { restaurants: targets.length, failed };
 }
 
