@@ -48,7 +48,21 @@ describe('Frank', () => {
     expect([...worth].sort()).toEqual(['2026-11-05', '2026-11-08']);
   });
 
-  it('gives restaurant-local times, and only an available time is a table', async () => {
+  // Frank's own widget gives a squeezed time the Reserve button; it only ends sooner (Showw, 22 Dec 2026). Read as full,
+  // Showw's free Thursdays to Saturdays would be missing from the map and never alerted.
+  it('reads a squeezed day as open, pre-checks it, and counts its squeezed times as tables', async () => {
+    const { impl } = fakeFetch([
+      [/time-slots\/month/, () => json({ data: [day('2026-11-05', 'squeezed'), day('2026-11-06', 'waitlist')] })],
+      [/time-slots\/day\?date=2026-11-05/, () => json({ data: [slot('2026-11-05', '18:30', 'squeezed'), slot('2026-11-05', '18:45', 'waitlist')] })],
+    ]);
+    const p = frank({ fetchImpl: impl, gapMs: 0 });
+    const dates = ['2026-11-05', '2026-11-06'];
+    expect(Object.fromEntries(await p.calendar!(sinne, dates, 2))).toEqual({ '2026-11-05': 'open', '2026-11-06': 'full' });
+    expect([...(await p.openDates!(sinne, dates, 2))]).toEqual(['2026-11-05']);
+    expect((await p.getSlots(sinne, '2026-11-05', 2)).map((s) => [s.time, s.open, s.autoBookable])).toEqual([['18:30', true, false], ['18:45', false, false]]);
+  });
+
+  it('gives restaurant-local times, and a waitlist time is not a table', async () => {
     const { impl } = fakeFetch([
       [/time-slots\/day\?date=2026-11-07&number_of_people=2$/, () => json({ data: [slot('2026-11-07', '18:00', 'waitlist'), slot('2026-11-07', '19:15', 'available')] })],
     ]);

@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.2.1",
+    "date": "2026-12-22",
+    "title": "Dinner spots only, and live calendars for four that moved",
+    "notes": [
+      "The map now shows 84 dinner spots: Carmen and KIRI are off because they only serve during the day.",
+      "Moved Café de Klepel and La Vallade to their live Tebi calendars, and Salmuera and Showw to their live Frank calendars.",
+      "Days with only shorter sittings left on Frank calendars now show as free, with their times; before, they showed as unknown.",
+      "Added Sunday opening hours for Badcuyp.",
+      "Added an automated map audit that finds daytime-only spots, wrong opening days, empty calendars and restaurants that changed booking system."
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-22",
     "title": "Tables for four, live alerts, group dinner picks, and Tonight mode",

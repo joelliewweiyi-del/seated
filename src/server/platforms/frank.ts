@@ -6,14 +6,19 @@ import type { DayState, Platform, Slot } from './types.js';
 //   GET {id}/time-slots/month?month&year&number_of_people  -> { data: [{ date_time, status }] }, whole weeks
 //   GET {id}/time-slots/day?date&number_of_people          -> { data: [{ date_time: "...T19:00:00+01:00", status }] }
 // Day status: available, waitlist (full: the widget shows "All tables are booked"), unavailable (no table: closed,
-// or not bookable online that day; Sea Palace showed it on a Saturday).
-// Slot status: available is a table; waitlist is not. The API refuses a request without Accept-Language.
+// or not bookable online that day; Sea Palace showed it on a Saturday), squeezed (open: only shorter sittings are left).
+// Slot status: available and squeezed are tables; waitlist is not. The widget gives both the Reserve button; a squeezed
+// time has a shorter seating_duration_per_minute (Showw: 19:00 for 285 minutes, not 360; checked 22 Dec 2026).
+// The API refuses a request without Accept-Language.
 const API = 'https://api.workspace.meetfrank.app/widget-api';
 const WIDGET = 'https://widget.workspace.meetfrank.app';
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const MIN_GAP_MS = 300;
-const DAY_STATE = new Map<string, DayState>([['available', 'open'], ['waitlist', 'full'], ['unavailable', 'none']]);
+const DAY_STATE = new Map<string, DayState>([['available', 'open'], ['waitlist', 'full'], ['squeezed', 'open'], ['unavailable', 'none']]);
+
+/** A squeezed time is a shorter sitting that a guest can book, like Formitable's SHORT. */
+const isTable = (status: string | undefined) => status === 'available' || status === 'squeezed';
 
 interface FrankEntry {
   date_time: string;
@@ -66,13 +71,13 @@ export function frank({ fetchImpl = fetch, gapMs = MIN_GAP_MS } = {}): Platform 
       return times
         .map((t) => ({ ...local(t.date_time), status: t.status }))
         .filter((t) => t.date === date)
-        .map((t): Slot => ({ date, time: t.time, open: t.status === 'available', autoBookable: false }));
+        .map((t): Slot => ({ date, time: t.time, open: isTable(t.status), autoBookable: false }));
     },
 
     async openDates(restaurant, dates, partySize) {
       const status = await months(restaurant.platformUid, dates, partySize);
       // A day the month call left out is unknown: read it rather than call it full.
-      return new Set(dates.filter((d) => !status.has(d) || status.get(d) === 'available'));
+      return new Set(dates.filter((d) => !status.has(d) || isTable(status.get(d))));
     },
 
     async calendar(restaurant, dates, partySize) {

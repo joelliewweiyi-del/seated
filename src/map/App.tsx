@@ -1223,7 +1223,7 @@ function Find(p: {
             type="search"
             enterKeyHint="search"
             // On a phone a list's chips leave the box about nine letters: the long hint was cut off ("Search: b").
-            placeholder={narrow && p.lens ? 'Search…' : 'Search: brunch, natural wine…'}
+            placeholder={narrow && p.lens ? 'Search…' : 'Search: date night, natural wine…'}
             value={p.query}
             onChange={(e) => {
               p.onQuery(e.target.value);

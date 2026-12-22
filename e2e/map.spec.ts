@@ -782,7 +782,7 @@ for (const [name, size] of [['a wide screen', { width: 1440, height: 900 }], ['a
     await expect(card).toBeVisible();
     // On a phone a list's chips leave the box about nine letters, so the hint is one word there (it read "Search: b").
     await page.goto('/map/?lens=seated');
-    await expect(search).toHaveAttribute('placeholder', size.width < 900 ? 'Search…' : 'Search: brunch, natural wine…');
+    await expect(search).toHaveAttribute('placeholder', size.width < 900 ? 'Search…' : 'Search: date night, natural wine…');
     // Without a card, a wide screen showed the same rows twice: under the box and in the list at the right (Joel,
     // 27 Nov 2026: yes to hiding the list meanwhile). The list comes back, still searched, when the answers close.
     // A phone keeps its one-line list sheet.

@@ -515,8 +515,8 @@
   {
     "id": "cafe-de-klepel",
     "name": "Café de Klepel",
-    "platform": "zenchef",
-    "platformUid": "382832",
+    "platform": "tebi",
+    "platformUid": "460378_e714d108b82c38decb6eabd97863fe68c91f26dcd5a5f25544a9399e925c8b05",
     "website": "http://cafedeklepel.nl",
     "city": "Amsterdam",
     "address": "Prinsenstraat 22, 1015 DD Amsterdam"
@@ -1537,8 +1537,8 @@
   {
     "id": "la-vallade",
     "name": "La Vallade",
-    "platform": "zenchef",
-    "platformUid": "383209",
+    "platform": "tebi",
+    "platformUid": "960049_77f8cb61f4bed376b40171ac3ac8309c2d3fda140e9618262f18b415ab19cf4a",
     "website": "https://www.lavallade.nl",
     "city": "Amsterdam",
     "address": "Ringdijk 23, 1097 AB Amsterdam"
@@ -2215,8 +2215,8 @@
   {
     "id": "salmuera",
     "name": "Salmuera",
-    "platform": "zenchef",
-    "platformUid": "383198",
+    "platform": "frank",
+    "platformUid": "a2233f5a-1e05-44ac-8866-f2856f7e824b",
     "website": "https://www.sal-amsterdam.nl/",
     "city": "Amsterdam",
     "address": null
@@ -2271,8 +2271,8 @@
   {
     "id": "showw",
     "name": "Showw",
-    "platform": "zenchef",
-    "platformUid": "388085",
+    "platform": "frank",
+    "platformUid": "a2c5fe1f-bc67-4774-b0ce-02a307a70723",
     "website": "https://www.restaurantshoww.com",
     "city": "Amsterdam",
     "address": "Gelrestraat 28, 1079 MZ Amsterdam"

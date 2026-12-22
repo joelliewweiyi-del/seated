@@ -18,7 +18,7 @@ const live = loadCuratedRestaurants().filter((r) => r.city === 'Amsterdam' && pl
 const readable = (r: (typeof live)[number]) => Boolean(platforms[r.platform]?.calendar && r.platformUid);
 
 const hours = json<{ restaurants: Record<string, { open: string[] }> }>('data/map-hours.json').restaurants;
-const extras = json<{ restaurants: Record<string, { vibe?: string[] }> }>('data/map-extras.json').restaurants;
+const extras = json<{ restaurants: Record<string, { vibe?: string[]; note?: string }> }>('data/map-extras.json').restaurants;
 const social = json<Record<string, unknown>>('data/map-social.json');
 const about = json<Record<string, { text: string }>>('data/map-about.json');
 
@@ -26,11 +26,12 @@ const about = json<Record<string, { text: string }>>('data/map-about.json');
 const NO_FIXED_DAYS = new Set(['tannay']);
 /** Sites that refuse to be read by a script, so they have no data/map-about.json entry. None today. */
 const ABOUT_BLOCKED = new Set<string>([]);
+const TEBI_TOKEN = /^\d+_[0-9a-f]{64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 describe('the live map set', () => {
-  it('is the 86 restaurants seated.food shows', () => {
-    expect(live.length).toBe(86);
+  it('is the 84 restaurants seated.food shows', () => {
+    expect(live.length).toBe(84);
   });
 
   it('every readable Tebi or Frank restaurant knows its opening days (else sold out reads "No tables online")', () => {
@@ -62,6 +63,33 @@ describe('the live map set', () => {
     }
     expect(optOut.has('meneer-de-wit-heeft-honger')).toBe(true);
     expect(live.some((r) => r.id === 'meneer-de-wit-heeft-honger')).toBe(false);
+  });
+
+  it('reads the four restaurants that left Zenchef on their new systems, not their frozen Zenchef calendars', () => {
+    for (const [id, platform, uid] of [
+      ['cafe-de-klepel', 'tebi', TEBI_TOKEN],
+      ['la-vallade', 'tebi', TEBI_TOKEN],
+      ['salmuera', 'frank', UUID],
+      ['showw', 'frank', UUID],
+    ] as const) {
+      const r = live.find((x) => x.id === id);
+      expect(r?.platform, id).toBe(platform);
+      expect(r?.platformUid, id).toMatch(uid);
+    }
+  });
+
+  // Seated is a dinner map (Joel, 22 Dec 2026).
+  it('keeps the daytime-only Carmen and KIRI off the map and out of every guide', () => {
+    const { picks } = json<{ picks: Record<string, string[]> }>('data/map-guides.json');
+    for (const id of ['carmen', 'kiri']) {
+      expect(optOut.has(id), id).toBe(true);
+      expect(live.some((r) => r.id === id), id).toBe(false);
+      expect(Object.keys(picks).filter((g) => picks[g]!.includes(id)), id).toEqual([]);
+    }
+  });
+
+  it('every restaurant serves dinner: no research note says otherwise (word a dinner place\'s lunch note without "lunch only")', () => {
+    expect(live.filter((r) => /\b(no dinner|lunch only|breakfast and lunch only)\b/i.test(extras[r.id]?.note ?? '')).map((r) => r.id)).toEqual([]);
   });
 });
 

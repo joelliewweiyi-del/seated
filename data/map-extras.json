@@ -344,7 +344,7 @@
     "https://mesprestiges.com/en/amsterdam/places/cafe-modern",
     "https://modernamsterdam.nl/restaurant/"
    ],
-   "note": "Lunch only as summer terrace lunch, no days. Area on search: Meidoornweg, Noord (page not checked). Price (16 Dec 2026, set menus): surprise menu 5/6/7 courses 68.50/75/80 (dinner)."
+   "note": "Lunch as summer terrace lunch, no days. Area on search: Meidoornweg, Noord (page not checked). Price (16 Dec 2026, set menus): surprise menu 5/6/7 courses 68.50/75/80 (dinner)."
   },
   "cafe-parlotte": {
    "brunch": [],
@@ -555,7 +555,7 @@
     "https://mapthemeal.com/amsterdam/noord/cornerstore",
     "https://www.bartsboekje.com/en/cornerstore-amsterdam-noord/"
    ],
-   "note": "Dinner Wed-Sat; lunch only on the first Sunday of the month. No breakfast or brunch. Menu prices not shown. Price: roughly €8 to €15 per person (aggregator estimate, generic, not from the menu) Price (16 Dec 2026, set menus): tasting menu vegetarian 46 pp, with meat and fish 56 pp."
+   "note": "Dinner Wed-Sat; lunch on the first Sunday of the month. No breakfast or brunch. Menu prices not shown. Price: roughly €8 to €15 per person (aggregator estimate, generic, not from the menu) Price (16 Dec 2026, set menus): tasting menu vegetarian 46 pp, with meat and fish 56 pp."
   },
   "cue": {
    "brunch": null,
@@ -576,7 +576,7 @@
     "https://joinpearl.co/restaurants/amsterdam-netherlands/cue",
     "https://cdn.prod.website-files.com/6841a4beb5cabb956f197ea1/6ac7905caac80e4b16fbcd22_All%20menus%20October_2026%20Web.pdf"
    ],
-   "note": "Lunch only on Sunday ('Sunday lunch, bookings from 13:00'). Menus named without prices. Price (16 Dec 2026, set menus): Volume 1 84, Volume 2 Level 1 130 / Level 2 160, vegetarian Volume 2 115."
+   "note": "Lunch on Sunday, no other day ('Sunday lunch, bookings from 13:00'). Menus named without prices. Price (16 Dec 2026, set menus): Volume 1 84, Volume 2 Level 1 130 / Level 2 160, vegetarian Volume 2 115."
   },
   "dame-aan-de-kade": {
    "brunch": [],
@@ -1607,7 +1607,7 @@
     "https://smaak.substack.com/p/double-dutch-vrr-and-stadsbakkerij",
     "https://vrr.rest/downloads/menu-nl.pdf"
    ],
-   "note": "Dinner Tu-Sa from 18:00; Sun and Mo not stated. Lunch only as special events (Sun 29 Nov, 1 Jan). Diner de Quartier 29.50 for main, bread, salad and dessert, per person not stated, so price left null. Price (16 Dec 2026, set menus): menus 4 courses 59, 5 courses 68, Diner de Quartier (main, bread, salad, dessert) 29.50."
+   "note": "Dinner Tu-Sa from 18:00; Sun and Mo not stated. Lunch as special events (Sun 29 Nov, 1 Jan). Diner de Quartier 29.50 for main, bread, salad and dessert, per person not stated, so price left null. Price (16 Dec 2026, set menus): menus 4 courses 59, 5 courses 68, Diner de Quartier (main, bread, salad, dessert) 29.50."
   },
   "watergang": {
    "brunch": null,

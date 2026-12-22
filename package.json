@@ -1,6 +1,6 @@
 {
   "name": "seated",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "A personal table radar for hard-to-book restaurants. Get a push the moment a table opens.",
   "license": "MIT",
@@ -15,6 +15,7 @@
     "peek": "tsx --disable-warning=ExperimentalWarning src/cli.ts",
     "build": "vite build && vite build -c vite.map.config.ts",
     "dev:map": "vite -c vite.map.config.ts",
+    "map:audit": "tsx --disable-warning=ExperimentalWarning scripts/map-audit.ts",
     "map:export": "tsx --disable-warning=ExperimentalWarning scripts/map-export.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
