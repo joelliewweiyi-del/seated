@@ -34,9 +34,23 @@ describe('data/restaurants.json (Dec 2026 moves)', () => {
     expect(guides.picks.seated).toContain('christiaan-smit');
   });
 
-  it('keeps Meneer de Wit Heeft Honger out of the census: no system Seated can read', () => {
+  it('keeps Meneer de Wit Heeft Honger out of the census and off the map: closed for good (Dec 2026)', () => {
     const r = rows.get('meneer-de-wit-heeft-honger');
     expect(r).toMatchObject({ platform: 'other', platformUid: null });
     expect(targets.has('meneer-de-wit-heeft-honger')).toBe(false);
+    const optOut = JSON.parse(readFileSync('data/map-optout.json', 'utf8')) as Array<{ id: string }>;
+    const guides = JSON.parse(readFileSync('data/map-guides.json', 'utf8')) as { picks: Record<string, string[]> };
+    expect(optOut.map((o) => o.id)).toContain('meneer-de-wit-heeft-honger');
+    expect(Object.values(guides.picks).flat()).not.toContain('meneer-de-wit-heeft-honger');
+  });
+
+  it('reads Toet and Troef on Frank in the census: their SevenRooms calendars are frozen (Dec 2026)', () => {
+    const withFrank = new Set(censusTargets(store.listRestaurants(), { frank: withCalendar }, new Set()).map((r) => r.id));
+    for (const id of ['toet', 'troef']) {
+      const r = rows.get(id);
+      expect(r?.platform, id).toBe('frank');
+      expect(r?.platformUid, id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(withFrank.has(id), id).toBe(true);
+    }
   });
 });

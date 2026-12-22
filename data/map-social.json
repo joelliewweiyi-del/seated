@@ -121,6 +121,12 @@
     "photo": null,
     "from": "https://choux.nl/"
   },
+  "christiaan-smit": {
+    "ig": "christiaansmit.amsterdam",
+    "photo": null,
+    "from": "https://christiaansmit.amsterdam/",
+    "fixed": true
+  },
   "ciel-bleu": {
     "ig": "ciel_bleu_restaurant",
     "photo": "https://irp.cdn-website.com/0191fca8/dms3rep/multi/opt/Hotel-Okura-Amsterdam---Ciel-Bleu---Interior---Lou-1920w.jpg",
@@ -219,6 +225,11 @@
     "ig": null,
     "photo": null,
     "from": "https://hoteldegoudfazant.nl/"
+  },
+  "ikaria-park": {
+    "ig": "ikariafood",
+    "photo": "https://www.ikariafood.com/images/park/IMG_4736.jpeg",
+    "from": "https://www.ikariafood.com/"
   },
   "kaagman-kortekaas": {
     "ig": "kaagmanenkortekaas",
@@ -361,6 +372,12 @@
     "photo": "https://tannay.nl/wp-content/uploads/2024/03/team.jpg",
     "from": "https://tannay.nl/"
   },
+  "taste-of-culture": {
+    "ig": null,
+    "photo": null,
+    "from": "https://tasteofcultureamsterdam.nl/",
+    "fixed": true
+  },
   "thai-thai-poppetje": {
     "ig": null,
     "photo": null,
@@ -383,6 +400,12 @@
     "from": "https://troefamsterdam.nl/",
     "fixed": true
   },
+  "twee-prinsen": {
+    "ig": "tweeprinsen",
+    "photo": null,
+    "from": "https://tweeprinsen.nl/",
+    "fixed": true
+  },
   "utage-sake-bar": {
     "ig": "utage_sakebar",
     "photo": null,
@@ -394,6 +417,11 @@
     "photo": null,
     "from": "https://www.vinfou.nl/",
     "fixed": true
+  },
+  "vinkeles": {
+    "ig": "restaurantvinkeles",
+    "photo": "https://www.vinkeles.com/wp-content/uploads/sites/4/2023/11/The-Dylan-Vinkeles_73878_LRS.jpg",
+    "from": "https://www.vinkeles.com/"
   },
   "vrr": {
     "ig": "vrr.rest",

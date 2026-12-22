@@ -175,6 +175,10 @@
     "text": "Title: Home - Hotel de Goudfazant. Says: Home Home Home Headings: Home. Mentions: bakkerij.",
     "from": "https://hoteldegoudfazant.nl/"
   },
+  "ikaria-park": {
+    "text": "Title: Ikaria | Greek Restaurant & Coffee Bar in Amsterdam. Says: Experience some of the best Greek food & mezze in Amsterdam. Visit Ikaria Park (Greek restaurant in Oud-West) and Ikaria Kiosk (Greek coffee & pastries). Experience some of the best Greek food & mezze in Amsterdam. Discover Ikaria Park (Greek Restaurant & Terrace) and Ikaria Kiosk (Greek Coffee Bar & Bakery). Headings: The art of living well, served daily. | Our Locations | Ikaria Park | Ikaria Kiosk | Stay in the Loop | General. Mentions: sharing, chef, terrace, bakery, coffee.",
+    "from": "https://www.ikariafood.com/"
+  },
   "kaagman-kortekaas": {
     "text": "Title: Homepage - Kortekaas. Says: Restaurant Kaagman & Kortekaas in Amsterdam. Wild uit de natuur, vis en seizoensgerechten in een fine dining chef s menu. Reserveer online voor diner of private dining. Headings: Restaurant Kaagman & Kortekaas Amsterdam | Menu | Adres | Keuken geopend. Mentions: diner, chef, vis, private dining, zondag, seizoen.",
     "from": "https://kaagmanenkortekaas.nl/"
@@ -190,6 +194,10 @@
   "kid-amsterdam": {
     "text": "Title: KID Amsterdam - Good vibes, good food & good company. Says: Frederik Hendrikplantsoen 36, 1052 XS Amsterdam Everyday from 10:00 - 00:00. Mentions: lunch, dinner, coffee.",
     "from": "https://kidamsterdam.com/"
+  },
+  "kims-so-korean-food": {
+    "text": "Title: Kim's So Korean Food Realm in Amsterdam. Says: Welcome to Kim s So : Explore the Rich Realm of Korean Cuisine in Amsterdam. Headings: Rich Realm of Korean Cuisine​ | Our Locations | Kim's So Korean Food Centrum | Kim's So Korean Food Oost | Kim's So Korean Food West. Mentions: terrace, groups.",
+    "from": "https://kimsso.nl/"
   },
   "kiri": {
     "text": "Title: KIRI, Japanese Dining in Amsterdam | Hotel Okura Amsterdam. Says: Discover KIRI at Hotel Okura Amsterdam, offering a modern Japanese-inspired bento lunch in an elegant garden-side setting. Book your table. Headings: KIRI | FESTIVE BENTO | SUNDAYS AT KIRI | DIETARY INFO | A modern bento experience. Mentions: lunch, cocktail, vegetarian, vegan, fish, garden, sunday, seasonal. Prices on the homepage: €74, €78.",
@@ -275,6 +283,10 @@
     "text": "Title: Tannay - Restaurants van de familie Caron. Says: Voortgekomen uit onze familietraditie, creëren we speciale plekken waar onze gasten worden verwelkomd in onze familie en wij hen in het warme hart daarvan plaatsen. Headings: Tannay | Adres | Openingstijden. Mentions: lunch, diner, chef, vis, terras, groepen, private dining, sunday, zondag, seizoen. Prices on the homepage: €74, €89.",
     "from": "https://tannay.nl/"
   },
+  "taste-of-culture": {
+    "text": "Title: Taste of Culture. Says: In hartje Amsterdam, vlak bij het Leidseplein en het Rijksmuseum vind u Taste of Culture Amsterdam. In dit restaurant vind u veel terug van de Chinese… Headings: Taste of Culture. Mentions: chef, zondag.",
+    "from": "https://tasteofcultureamsterdam.nl/"
+  },
   "thai-thai-poppetje": {
     "text": "Title: Thai Thai Poppetje | Your not so ordinary Thai Bar in Amsterdam. Says: Kom voor een echte Thai street food experience naar Thai Thai Poppetje. Reserveer alvast een tafel en wees verzekerd van een plekje. Tot snel! Headings: THAI STREETFOOD | AUTHENTIEK & TRADITIONEEL | DRINKS | Kom langs!. Mentions: coffee, organic.",
     "from": "https://thaithaipoppetje.nl/"
@@ -302,6 +314,10 @@
   "vin-fou": {
     "text": "Title: Vin Fou | French inspired soul food | Amsterdam. Headings: Vin Fou Amsterdam.",
     "from": "https://www.vinfou.nl/"
+  },
+  "vinkeles": {
+    "text": "Title: Restaurant Vinkeles | Located at The Dylan Amsterdam hotel. Says: Two Michelin Star Awarded Restaurant Vinkeles is a unique destination in the heart of Amsterdam. Centrally located in the 9 streets area of Amsterdam. Headings: MENU | IN THE HEART OF AMSTERDAM | THE TEAM | PRIVATE DINING | THE GASTRONOMIC JOURNEY | PHILOSOPHY | FINE DINING EXPERIENCE | GIFT CARD. Mentions: breakfast, chef, private dining.",
+    "from": "https://www.vinkeles.com/"
   },
   "vrr": {
     "text": "Title: Restaurant VRR. Says: VRR kookt met authentieke smaakvolle ingrediënten, afkomstig van lokale leveranciers die klein genoeg zijn om hun eigen keuzes te maken. Mentions: lunch, diner, chef, groepen, sunday, zondag, koffie. Prices on the homepage: €29, €65.",

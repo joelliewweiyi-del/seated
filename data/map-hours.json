@@ -11,6 +11,15 @@
       ],
       "from": "https://www.alba-amsterdam.nl/"
     },
+    "bacalar": {
+      "open": [
+        "Su",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://bacalar.amsterdam"
+    },
     "badcuyp": {
       "open": [
         "Mo",
@@ -131,6 +140,15 @@
       ],
       "from": "https://blikamsterdam.com/"
     },
+    "bolenius": {
+      "open": [
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://bolenius-rembrandtpark.nl/"
+    },
     "boon-de-koot": {
       "open": [
         "Mo",
@@ -233,6 +251,17 @@
       ],
       "from": "https://cafemaurits.nl/"
     },
+    "cafe-modern": {
+      "open": [
+        "Su",
+        "Mo",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://modernamsterdam.nl"
+    },
     "cafe-parlotte": {
       "open": [
         "Su",
@@ -265,6 +294,30 @@
         "Sa"
       ],
       "from": "https://cafewu.nl/"
+    },
+    "calisto": {
+      "open": [
+        "Su",
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://calistoamsterdam.nl"
+    },
+    "carmen": {
+      "open": [
+        "Su",
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://www.carmenamsterdam.com"
     },
     "chez-van-rijn": {
       "open": [
@@ -356,6 +409,16 @@
       ],
       "from": "https://daalderamsterdam.nl/"
     },
+    "dame-aan-de-kade": {
+      "open": [
+        "Su",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://www.dameaandekade.nl"
+    },
     "de-kas": {
       "open": [
         "Su",
@@ -378,6 +441,18 @@
       ],
       "from": "https://www.desilverenspiegel.com/"
     },
+    "elan": {
+      "open": [
+        "Su",
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://elanamsterdam.nl"
+    },
     "entrepot": {
       "open": [
         "Mo",
@@ -388,6 +463,16 @@
         "Sa"
       ],
       "from": "https://restaurantentrepot.nl/"
+    },
+    "euro-pizza": {
+      "open": [
+        "Su",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://www.europizza.rest"
     },
     "europa": {
       "open": [
@@ -683,6 +768,16 @@
       ],
       "from": "https://www.nneapizza.com/"
     },
+    "omi": {
+      "open": [
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://omiamsterdam.nl"
+    },
     "oriental-city": {
       "open": [
         "Su",
@@ -750,6 +845,16 @@
       ],
       "from": "https://rijsel.com/"
     },
+    "roef": {
+      "open": [
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://roef-amsterdam.nl/"
+    },
     "roux": {
       "open": [
         "Su",
@@ -796,6 +901,15 @@
       ],
       "from": "osm:node/13404202880"
     },
+    "september": {
+      "open": [
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://septemberamsterdam.nl"
+    },
     "showw": {
       "open": [
         "Su",
@@ -826,6 +940,16 @@
         "Sa"
       ],
       "from": "osm:node/4576285030"
+    },
+    "thai-thai-poppetje": {
+      "open": [
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://thaithaipoppetje.nl"
     },
     "toet": {
       "open": [

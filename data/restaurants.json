@@ -2518,8 +2518,8 @@
   {
     "id": "toet",
     "name": "Toet",
-    "platform": "sevenrooms",
-    "platformUid": "toet",
+    "platform": "frank",
+    "platformUid": "a3230707-a99f-42a3-839b-7d9f7185e98b",
     "website": "https://www.toetamsterdam.nl",
     "city": "Amsterdam",
     "address": "Europaplein 67, 1078 GW Amsterdam"
@@ -2556,8 +2556,8 @@
   {
     "id": "troef",
     "name": "Troef",
-    "platform": "sevenrooms",
-    "platformUid": "troef",
+    "platform": "frank",
+    "platformUid": "a31b0b7b-27b2-4a09-a77f-8338a6394528",
     "website": "https://troefamsterdam.nl",
     "city": "Amsterdam",
     "address": "Schollenbrugstraat 8, 1091 EX Amsterdam",
@@ -3223,7 +3223,7 @@
     "name": "Taste of Culture",
     "platform": "other",
     "platformUid": null,
-    "website": null,
+    "website": "https://tasteofcultureamsterdam.nl/",
     "city": "Amsterdam",
     "address": "Korte Leidsedwarsstraat 139, 1017 PZ Amsterdam"
   },
@@ -3232,7 +3232,7 @@
     "name": "Kim's So Korean Food",
     "platform": "other",
     "platformUid": null,
-    "website": null,
+    "website": "https://kimsso.nl/",
     "city": "Amsterdam",
     "address": "Molensteeg 13-H, 1012 BG Amsterdam"
   },

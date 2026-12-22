@@ -2,6 +2,13 @@
 
 Generated from data/releases.json by `npm run release -- --sync`. Edit that file, not this one.
 
+## v1.1.1 (2026-12-22): Visible next-door signs, live Toet and Troef, and cleaner data
+
+- Next-door restaurants no longer hide behind a neighbour's sign: from 1x zoom up, signs step aside or stack cleanly on their real roof, and covered pins fold into a tappable +n tab.
+- Moved Toet and Troef from their frozen SevenRooms calendars to live Frank calendars so their open tables show again.
+- Added opening days for 12 Tebi and Frank spots so sold-out days read as full instead of "No tables online".
+- Removed permanently closed Meneer de Wit Heeft Honger, added websites for Kim's So and Taste of Culture, and added Christiaan Smit's Instagram.
+
 ## v1.1.0 (2026-12-21): Pin accuracy, time filter, and smooth phone zoom
 
 - Filter free tables by dining time (early, prime, late, or your own window).
