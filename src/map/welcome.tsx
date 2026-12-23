@@ -2,7 +2,7 @@
 // and a field to add your own (mylist.tsx). The map shows the list.
 // A character with a name and a key keeps your lists; that is made later, from You or a list.
 // Also "You" (your character, its key, sign out, delete). Every screen can be left: the map is always one tap away.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Avatar, cleanLook, EXTRAS, HAIR_COLOURS, HAIRS, LOCALS, localOf, PARTS, randomLook, SKINS, TOPS, type Look } from './avatar';
 import { CURATED, type MapRestaurant, type Status } from './data';
 import { Host } from './picker';
@@ -349,7 +349,7 @@ export function Trouble({ you }: { you: You }) {
 }
 
 /** "You": your character and what you can do with it. */
-export function YouPanel({ you, onWelcome, onLens, onClose }: { you: You; onWelcome: (s: WelcomeStep) => void; onLens: (id: string) => void; onClose: () => void }) {
+export function YouPanel({ you, friendsSection, onWelcome, onLens, onClose }: { you: You; friendsSection?: ReactNode; onWelcome: (s: WelcomeStep) => void; onLens: (id: string) => void; onClose: () => void }) {
   const ref = useFocus<HTMLDivElement>(null);
   const [showKey, setShowKey] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -392,6 +392,7 @@ export function YouPanel({ you, onWelcome, onLens, onClose }: { you: You; onWelc
             </>
           )}
         </div>
+        {friendsSection}
         {a && (
           <>
             <h3>Your key</h3>

@@ -25,6 +25,13 @@
       // Visits, counted without cookies (Vercel Web Analytics), on the public site only.
       if (/(^|\.)seated\.food$/.test(location.hostname)) {
         window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+        // A friend link's code lets its reader see your places: it never goes into the counts.
+        window.va('beforeSend', function (e) {
+          var u = new URL(e.url);
+          if (!u.searchParams.has('friend')) return e;
+          u.searchParams.delete('friend');
+          return Object.assign({}, e, { url: u.toString() });
+        });
         var s = document.createElement('script');
         s.defer = true;
         s.src = '/_vercel/insights/script.js';

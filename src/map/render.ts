@@ -392,8 +392,8 @@ export class MapView {
   reducedMotion = false;
   /** Screen areas covered by panels: signs there shrink to pins. */
   safe = { top: 0, right: 0, bottom: 0, left: 0 };
-  /** Screen boxes of controls on the map itself (the zoom buttons), set by the page like `safe`. */
-  controls: Array<{ x: number; y: number; w: number; h: number }> = [];
+  /** Screen boxes of controls on the map itself (the zoom buttons, the friends dock): setControls. */
+  private controls: Array<{ x: number; y: number; w: number; h: number }> = [];
   private home = { x: 0, y: 0, z: 0.5 };
   private wheelAcc = 0;
   private gestures = new Gestures(this.gestureHost());
@@ -442,6 +442,13 @@ export class MapView {
       x1: Math.max(this.world.width, extBounds.x1, ...points.map((p) => p.x + m)),
       y1: Math.max(this.world.height, extBounds.y1, ...points.map((p) => p.y + m)),
     };
+  }
+
+  /** Draws again when a control appears, moves or grows: at rest nothing else would move a sign out from under it. */
+  setControls(boxes: Array<{ x: number; y: number; w: number; h: number }>): void {
+    if (JSON.stringify(boxes) === JSON.stringify(this.controls)) return;
+    this.controls = boxes;
+    this.dirty = true;
   }
 
   setMarkers(markers: Marker[]): void {

@@ -17,6 +17,11 @@ import { createPlan, getPlan, setPlanVotes, sharePlan, SharePlanBar, togglePlanV
 import { ApiError } from './api';
 import { platformName } from '../shared/platforms';
 import { AlertButton, alertable } from './alerts';
+import { useSaved, type SavedStore } from './saved';
+import { BeenButton, TipInput } from './SavedUi';
+import { useFriends, type FriendsState } from './friends';
+import { FriendCardSummary, FriendCardThumbHeads, FriendInviteModal, FriendsStrip, YouFriendsSection } from './FriendsUi';
+import { CrewDock } from './Dock';
 import './party.css';
 
 const CONTACT = (import.meta.env.VITE_MAP_CONTACT as string | undefined) ?? '';
@@ -98,6 +103,7 @@ function readUrl(): {
   party: 2 | 4;
   plan: string | null;
   tonight: boolean;
+  friendCode: string | null;
 } {
   const q = new URLSearchParams(location.search);
   // A list travels as ?list=<id>; inside the page it is the lens 'l:<id>'.
@@ -109,14 +115,15 @@ function readUrl(): {
     party: q.get('p') === '4' ? 4 : 2,
     plan: q.get('plan')?.trim() || null,
     tonight: q.get('tonight') === '1',
+    friendCode: q.get('friend')?.trim() || null,
   };
 }
 
-/** What the map is seen through: a guide's picks, your picks, or a list (yours or someone else's). */
+/** What the map is seen through: a guide's picks, your picks, your friends' places, or a list (yours or someone else's). */
 interface Lens {
-  /** As in the link: a guide id, 'you', 'mine' (your list on this device), or 'l:<list id>'; 'plan:<id>' travels as ?plan=. */
+  /** As in the link: a guide id, 'you', 'mine' (your list on this device), 'friends', or 'l:<list id>'; 'plan:<id>' travels as ?plan=. */
   id: string;
-  kind: 'guide' | 'you' | 'mine' | 'list' | 'plan';
+  kind: 'guide' | 'you' | 'mine' | 'friends' | 'list' | 'plan';
   title: string;
   line: string;
   url: string | null;
@@ -206,10 +213,6 @@ export function App() {
     track('time_set', { window: w ? formatTimeParam(w) : 'any', how });
   }, []);
   const [filters, setFilters] = useRemembered<Filters>('seated.map.filters', NO_FILTERS);
-  const [saved, setSaved] = useRemembered<{ ids: string[] }>('seated.map.saved', { ids: [] });
-  const favs = useMemo(() => new Set(saved.ids), [saved]);
-  // Your list on this device (mylist.tsx), newest first; the ♥ on a card puts a place on it or takes it off.
-  const toggleFav = useCallback((id: string) => setSaved((o) => ({ ids: o.ids.includes(id) ? o.ids.filter((x) => x !== id) : [id, ...o.ids] })), [setSaved]);
   const [me, setMe] = useState<{ lat: number; lng: number; note?: string } | null>(null);
   const [query, setQuery] = useState('');
   const ai = useAiSearch(query);
@@ -223,6 +226,9 @@ export function App() {
     setDialog('welcome');
   };
   const you = useYou(data?.restaurants ?? NO_RESTAURANTS);
+  // Your list (mylist.tsx, saved.ts), newest first; the ♥ on a card puts a place on it or takes it off.
+  const saved = useSaved({ key: you.key, accountId: you.account?.id ?? null, serverSaved: you.serverSaved, restaurants: data?.restaurants ?? NO_RESTAURANTS });
+  const favs = useMemo(() => new Set(saved.ids), [saved.ids]);
   const narrow = useNarrow();
   const [collapsed, setCollapsed] = useState(() => matchMedia('(max-width: 900px)').matches);
   // The search answers are open under the box: on a wide screen the list, which would repeat them, steps aside
@@ -232,6 +238,8 @@ export function App() {
 
   // The link as it arrived: the page rewrites it (an unknown lens drops out) before the data is in.
   const arrived = useRef(readUrl());
+  // A friend link (?friend=<code>) opens the invite once. The code stays here: the link below is written without it.
+  const [inviteCode, setInviteCode] = useState<string | null>(() => arrived.current.friendCode);
   // Tables for 2 or 4 (Track 1, v1.2.0): in the link as ?p=4, set in the time dialog.
   const [party, setParty] = useState<2 | 4>(() => arrived.current.party);
   const pickParty = useCallback((n: 2 | 4) => {
@@ -268,6 +276,16 @@ export function App() {
     const i = date ? dayIndex(data, date) : 0;
     return i >= 0 && i < data.days ? date ?? data.start : data.start;
   }, [data, date]);
+
+  const friends = useFriends({ key: you.key, accountId: you.account?.id ?? null, serverDown: you.serverDown, day: day ?? '', mySavedIds: saved.ids });
+  /** The map through your friends' places: one friend's, or all of them (null). */
+  const openFriends = (friendId: string | null) => {
+    friends.setActiveFriendId(friendId);
+    setLens('friends');
+    setSelected(null);
+    setDialog(null);
+    track('friends_lens', { of: friendId ? 'one' : 'all' });
+  };
 
   // Where each restaurant stands.
   const placed = useMemo<Placed[]>(() => {
@@ -317,6 +335,12 @@ export function App() {
       return you.profile ? { id: 'you', kind: 'you', title: you.profile.name, line: `Your picks as a ${you.profile.name}.`, url: null, by: null, ids: new Set(picks.map((r) => r.id)), rank: new Map(picks.map((r, i) => [r.id, i])) } : null;
     // Your list on this device; empty, the map shows every restaurant.
     if (lensId === 'mine') return favs.size ? { id: 'mine', kind: 'mine', title: 'My list', line: '', url: null, by: null, ids: favs, rank: new Map(saved.ids.map((id, i) => [id, i])) } : null;
+    // Your friends' places; with no friends (or before they are read), the map shows every restaurant.
+    if (lensId === 'friends') {
+      if (!friends.friends.length) return null;
+      const ids = friends.friendLensIds();
+      return { id: 'friends', kind: 'friends', title: 'Friends', line: '', url: null, by: null, ids: new Set(ids), rank: new Map(ids.map((id, i) => [id, i])) };
+    }
     if (listId) {
       const own = you.lists.find((l) => l.id === listId);
       const l = own ?? you.community?.find((x) => x.id === listId) ?? you.opened[listId];
@@ -324,7 +348,7 @@ export function App() {
       return { id: lensId, kind: 'list', title: l.title, line: l.note, url: null, by: own ? null : l.by, ids: new Set(l.places) };
     }
     return null;
-  }, [data, lensId, listId, you.profile, you.lists, you.community, you.opened, picks, favs, saved, plan]);
+  }, [data, lensId, listId, you.profile, you.lists, you.community, you.opened, picks, favs, saved.ids, friends, plan]);
 
   // Signs for the day.
   useEffect(() => {
@@ -439,12 +463,17 @@ export function App() {
         bottom: narrow && side ? innerHeight - side.top + 6 : foot ? innerHeight - foot.top : 0,
         left: 0,
       };
-      const zoom = document.querySelector('.zoom')?.getBoundingClientRect();
-      view.controls = zoom && zoom.width ? [{ x: zoom.left, y: zoom.top, w: zoom.width, h: zoom.height }] : [];
+      // The zoom buttons and the friends dock (Dock.tsx).
+      view.setControls(
+        [...document.querySelectorAll('.zoom, .crew')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((b) => b.width)
+          .map((b) => ({ x: b.left, y: b.top, w: b.width, h: b.height })),
+      );
     };
     measure();
     const ro = new ResizeObserver(measure);
-    document.querySelectorAll('.top, .top > *, .side, .foot').forEach((el) => ro.observe(el));
+    document.querySelectorAll('.top, .top > *, .side, .foot, .crew').forEach((el) => ro.observe(el));
     addEventListener('resize', measure);
     return () => {
       ro.disconnect();
@@ -636,13 +665,14 @@ export function App() {
     focus(selected);
   }, [placed, selected, focus]);
 
-  // The welcome opens by itself once, on a first visit that did not come from a link to a restaurant or list.
+  // The welcome opens by itself once, on a first visit that did not come from a link to a restaurant, a list,
+  // a plan or a friend.
   const greeted = useRef(false);
   useEffect(() => {
     if (greeted.current || !data || !day) return;
     greeted.current = true;
     const u = arrived.current;
-    if (!you.welcomed && !you.key && !u.r && !u.lens && !u.tonight) openWelcome('scene');
+    if (!you.welcomed && !you.key && !u.r && !u.lens && !u.tonight && !u.plan && !u.friendCode) openWelcome('scene');
   }, [data, day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tonight (tonight.ts): today, Free only, Near me. Near me already on does not fire its effect, so find you again here.
@@ -688,10 +718,11 @@ export function App() {
       if (e.key === 'Escape') {
         if (dialog === 'welcome') you.setWelcomed();
         if (dialog) setDialog(null);
+        else if (inviteCode) setInviteCode(null);
         else setSelected(null);
         return;
       }
-      if (typing || dialog) return; // the arrows scroll an open dialog, never the map behind it
+      if (typing || dialog || inviteCode) return; // the arrows scroll an open dialog, never the map behind it
       const view = viewRef.current;
       if (!view) return;
       const step = 160;
@@ -708,7 +739,7 @@ export function App() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [dialog]);
+  }, [dialog, inviteCode]);
 
   if (error) {
     return (
@@ -747,6 +778,8 @@ export function App() {
     return { picks: rs.length, free: freeOf(rs) };
   };
   const forYou: ListChoice | null = you.profile ? { id: 'you', name: 'For you', by: you.profile.name, line: '', ...count(picks.map((r) => r.id)) } : null;
+  const nFriends = friends.friends.length;
+  const friendsChoice: ListChoice | null = nFriends ? { id: 'friends', name: 'Friends', by: nFriends === 1 ? '1 friend' : `${nFriends} friends`, line: '', ...count(friends.friendLensIds()) } : null;
   const mine = you.account
     ? you.lists.map((l) => ({ id: `l:${l.id}`, name: l.title, by: l.note || 'Your list', line: l.note, badge: l.public ? 'In Community' : 'Only you', list: l, ...count(l.places) }))
     : null;
@@ -809,6 +842,7 @@ export function App() {
               onCharacter={() => openWelcome('scene')}
               onMine={() => openWelcome('list')}
               onTonight={() => goTonight('chip')}
+              strip={lens?.kind === 'friends' ? <FriendsStrip friends={friends} day={day} restaurants={data.restaurants} statusOf={statusOfR} onSharePicks={sharePicks} /> : null}
             />
           </TopBar>
 
@@ -826,8 +860,9 @@ export function App() {
                   setLens(id);
                   setSelected(null);
                 }}
-                saved={favs.has(sel.id)}
-                onSave={() => toggleFav(sel.id)}
+                saved={saved}
+                friends={friends}
+                onFriend={openFriends}
                 you={you}
                 onClose={() => setSelected(null)}
                 onDay={setDate}
@@ -872,6 +907,16 @@ export function App() {
               ⌂
             </button>
           </div>
+          <CrewDock
+            you={you}
+            friends={friends}
+            day={day}
+            dayLabel={dayLabel(day)}
+            onPickFriendDay={(id, d) => {
+              setDate(d);
+              openFriends(id);
+            }}
+          />
           {planNote && <SharePlanBar id={planNote.id} title={plan?.title ?? ''} said={planNote.said} onClose={closePlanNote} />}
           {Date.now() - Date.parse(data.generatedAt) > 6 * 3600_000 && (
             <div className="px toast" role="status">
@@ -894,7 +939,7 @@ export function App() {
           </footer>
         </>
       )}
-      {nudge && data && !dialog && !sel && (!narrow || collapsed) && (
+      {nudge && data && !dialog && !inviteCode && !sel && (!narrow || collapsed) && (
         <Nudge
           onOpen={() => {
             setNudge(false);
@@ -907,6 +952,7 @@ export function App() {
         <Picker
           lists={lists}
           forYou={forYou}
+          friendsChoice={friendsChoice}
           own={{ id: 'mine', name: 'My list', by: 'On this device', line: '', ...count(saved.ids) }}
           mine={mine}
           community={community}
@@ -926,6 +972,7 @@ export function App() {
           onPick={(id) => {
             // An empty list opens to be filled; the map has nothing to show through it yet.
             if (id === 'mine' && !favs.size) return openWelcome('list');
+            if (id === 'friends') return openFriends(null);
             setLens(id);
             setSelected(null);
             setDialog(null);
@@ -955,7 +1002,7 @@ export function App() {
           key={welcomeAt}
           you={you}
           start={welcomeAt}
-          list={{ restaurants: data.restaurants, picks, ids: saved.ids, statusOf: statusOfR, onIds: (ids) => setSaved({ ids }), onShare: sharePicks, shareDay: day === data.start ? 'tonight' : dayLabel(day) }}
+          list={{ restaurants: data.restaurants, picks, ids: saved.ids, statusOf: statusOfR, onIds: saved.setIds, onShare: sharePicks, shareDay: day === data.start ? 'tonight' : dayLabel(day) }}
           onLens={(id) => {
             frameLens.current = true;
             setRowsFor(id);
@@ -970,6 +1017,7 @@ export function App() {
       {dialog === 'you' && (
         <YouPanel
           you={you}
+          friendsSection={<YouFriendsSection you={you} friends={friends} onOpenOverlap={openFriends} />}
           onWelcome={openWelcome}
           onLens={(id) => {
             setLens(id);
@@ -979,6 +1027,7 @@ export function App() {
           onClose={() => setDialog(null)}
         />
       )}
+      {inviteCode && <FriendInviteModal code={inviteCode} you={you} onAccept={friends.acceptFriend} onClose={() => setInviteCode(null)} />}
     </div>
   );
 }
@@ -1184,6 +1233,8 @@ function Find(p: {
   onTonight: () => void;
   /** Show the plan's link again. */
   onSharePlan: () => void;
+  /** Under the row, while the map shows your friends' places (FriendsUi.tsx). */
+  strip: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -1266,6 +1317,7 @@ function Find(p: {
             </button>
           )}
         </div>
+        {p.strip}
       </div>
       {showQuick && (
         <div className="px quick-queries" role="group" aria-label="Try a search">
@@ -1621,8 +1673,11 @@ interface CardProps {
   /** The time window: its first free time is picked, times outside it are lighter. */
   timeWindow: TimeWindow | null;
   party: 2 | 4;
-  saved: boolean;
-  onSave: () => void;
+  /** Your list, the places you ate at and your tips (saved.ts). */
+  saved: SavedStore;
+  friends: FriendsState;
+  /** Show the map through one friend's places. */
+  onFriend: (friendId: string) => void;
   onClose: () => void;
   onDay: (d: string) => void;
   /** Show the map through one of the guides that pick this restaurant. */
@@ -1703,7 +1758,8 @@ function IgSticker({ ig }: { ig: string }) {
   );
 }
 
-function Card({ r, offMap, data, day, status, timeWindow, party, saved, onSave, onClose, onDay, onLens, you }: CardProps) {
+function Card({ r, offMap, data, day, status, timeWindow, party, saved, friends, onFriend, onClose, onDay, onLens, you }: CardProps) {
+  const onList = saved.ids.includes(r.id);
   const times = freeTimes(r, day);
   const fit = windowFit(r, status, day, timeWindow);
   const outside = (t: string) => !!timeWindow && (t < timeWindow.from || t > timeWindow.to);
@@ -1745,6 +1801,7 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, onSave, 
               <RoomCanvas kind={r.kind} status={status} free={times.length || 3} seed={seed} />
             )}
           </div>
+          <FriendCardThumbHeads restaurantId={r.id} friends={friends} />
           <div className="mini-name">
             <h2>{r.name}</h2>
             <p className="where">
@@ -1833,9 +1890,10 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, onSave, 
           <div className="title-row">
             <h2>{r.name}</h2>
             <div className="title-actions">
-              <button className={`btn small save${saved ? ' on' : ''}`} aria-pressed={saved} onClick={onSave} title={saved ? 'On your list, on this device' : 'Add to your list, on this device'}>
-                {saved ? '♥ My list' : '♡ My list'}
+              <button className={`btn small save${onList ? ' on' : ''}`} aria-pressed={onList} onClick={() => saved.toggleSaved(r.id)} title={onList ? 'On your list, on this device' : 'Add to your list, on this device'}>
+                {onList ? '♥ My list' : '♡ My list'}
               </button>
+              <BeenButton r={r} saved={saved} you={you} />
               {you.account && <AddToList r={r} you={you} />}
               <VotePill id={r.id} name={r.name} />
             </div>
@@ -1843,6 +1901,7 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, onSave, 
           <p className="where">
             {KIND_WORD[r.kind] ?? 'Restaurant'} · {r.area}
           </p>
+          <FriendCardSummary restaurantId={r.id} friends={friends} onOpenFriend={onFriend} />
           {(words || r.hot) && (
             <p className="distinction">
               <Marks r={r} />
@@ -1953,6 +2012,7 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, onSave, 
               {shared || 'Share'}
             </button>
           </div>
+          <TipInput r={r} saved={saved} you={you} />
           {r.why && <p className="why">{r.why}</p>}
           {r.readable && (
             <div className="cal">

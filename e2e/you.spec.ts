@@ -188,6 +188,19 @@ test('skipping leaves the map and the welcome never opens by itself again; a lin
   await linked.context().close();
 });
 
+test('a link to a plan or a friend never opens the welcome, and a friend code leaves the address bar', async ({ browser }) => {
+  // The welcome would cover the plan or the invite the visitor came for. The code lets its reader see someone's places:
+  // left in the address bar, it would travel with the next link this visitor shares.
+  for (const q of ['friend=ABCDEFGHJKMN', 'plan=00000000-0000-4000-8000-000000000000']) {
+    const page = await visitor(browser);
+    await page.goto(`/map/?${q}`);
+    await expect(page.locator('.list-head h2')).toBeVisible();
+    await expect(page).not.toHaveURL(/friend=/);
+    await expect(page.getByRole('heading', { name: 'Choose your character' })).toHaveCount(0);
+    await page.context().close();
+  }
+});
+
 test('a character: made once with a key, opened on another device with the key typed loosely, then deleted', async ({ browser }) => {
   const a = await visitor(browser);
   await a.goto('/map/');

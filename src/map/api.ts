@@ -26,6 +26,49 @@ export interface SeatedList {
   by: { name: string; avatar: Partial<Look>; profile: string | null } | null;
 }
 
+/** One of your own saved places (get_me, save_place). */
+export interface SavedPlaceRow {
+  id: string;
+  /** On your list. */
+  saved: boolean;
+  been: boolean;
+  /** Your tip, at most 60 characters; '' without one. */
+  note: string;
+  savedAt: string | null;
+  updatedAt?: string;
+}
+
+/** Who a friend link belongs to, before you add them. */
+export interface FriendPreview {
+  name: string;
+  avatar: Partial<Look>;
+}
+
+export interface FriendPlace {
+  id: string;
+  saved: boolean;
+  been: boolean;
+  note: string;
+  savedAt: string | null;
+}
+
+export interface Friend {
+  id: string;
+  name: string;
+  avatar: Partial<Look>;
+  /** The day they are down to eat (YYYY-MM-DD), or null. */
+  down: string | null;
+  places: FriendPlace[];
+}
+
+/** What a key opens. `saved` and `down` are missing only while the server still runs the schema from before friends. */
+export interface Me {
+  account: Account;
+  lists: SeatedList[];
+  saved?: SavedPlaceRow[];
+  down?: string | null;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -38,7 +81,8 @@ export class ApiError extends Error {
   }
 }
 
-async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+/** One call to the backend. For saved.ts and friends.ts too; everything else goes through `api`. */
+export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${BASE}/${fn}`, {
@@ -62,7 +106,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 export const api = {
   createAccount: (name: string, avatar: Look, answers: Answers, profile: string | null) =>
     rpc<{ key: string; account: Account }>('create_account', { p_name: name, p_avatar: avatar, p_answers: answers, p_profile: profile }),
-  me: (key: string) => rpc<{ account: Account; lists: SeatedList[] }>('get_me', { p_key: key }),
+  me: (key: string) => rpc<Me>('get_me', { p_key: key }),
   update: (key: string, change: { name?: string; avatar?: Look; answers?: Answers; profile?: string }) =>
     rpc<Account>('update_me', { p_key: key, p_name: change.name ?? null, p_avatar: change.avatar ?? null, p_answers: change.answers ?? null, p_profile: change.profile ?? null }),
   deleteMe: (key: string) => rpc<boolean>('delete_me', { p_key: key }),

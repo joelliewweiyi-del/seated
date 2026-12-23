@@ -77,6 +77,8 @@ interface PickerProps {
   own: ListChoice;
   /** Your picks, when you chose a character. */
   forYou: ListChoice | null;
+  /** Your friends' places, once you have a friend. */
+  friendsChoice?: ListChoice | null;
   /** Your own lists; null when you have no character yet. */
   mine: Array<ListChoice & { list: SeatedList }> | null;
   /** Community lists; null while they load. */
@@ -218,6 +220,7 @@ export function Picker(p: PickerProps) {
 
         <ul className="choices" aria-label="Lists">
           {p.forYou && <Choice l={p.forYou} current={current} onPick={onPick} />}
+          {p.friendsChoice && <Choice l={p.friendsChoice} current={current} onPick={onPick} />}
           {lists.map((l) => (
             <Choice key={l.id ?? 'all'} l={l} current={current} onPick={onPick} />
           ))}

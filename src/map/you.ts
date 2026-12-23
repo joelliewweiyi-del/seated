@@ -1,7 +1,7 @@
 // You: the character you picked, its look and your lists. Answers stay on this device until you make a character;
 // then the character's key (kept on this device, shown to you once and on request) opens them anywhere.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, ApiError, type Account, type SeatedList } from './api';
+import { api, ApiError, type Account, type Me, type SavedPlaceRow, type SeatedList } from './api';
 import type { Look } from './avatar';
 import { profileById, profileFor, tasteOf, type Answers, type Profile, type Weights } from './taste';
 import type { MapRestaurant } from './data';
@@ -45,6 +45,9 @@ export interface You {
   key: string | null;
   account: Account | null;
   lists: SeatedList[];
+  /** Your saved places and the day you are down to eat, as get_me gave them; null until read (saved.ts, friends.ts). */
+  serverSaved: SavedPlaceRow[] | null;
+  serverDown: string | null;
   community: SeatedList[] | null;
   /** Lists opened by link that are not yours and not (yet) in Community. */
   opened: Record<string, SeatedList | null>;
@@ -72,6 +75,8 @@ export function useYou(restaurants: MapRestaurant[]): You {
   const [stored, setStored] = useState<Stored>(read);
   const [account, setAccount] = useState<Account | null>(null);
   const [lists, setLists] = useState<SeatedList[]>([]);
+  const [serverSaved, setServerSaved] = useState<SavedPlaceRow[] | null>(null);
+  const [serverDown, setServerDown] = useState<string | null>(null);
   const [community, setCommunity] = useState<SeatedList[] | null>(null);
   const [opened, setOpened] = useState<Record<string, SeatedList | null>>({});
   const [busy, setBusy] = useState(false);
@@ -85,6 +90,14 @@ export function useYou(restaurants: MapRestaurant[]): You {
     });
   }, []);
 
+  /** Everything a key opened, in one go; null when the character leaves this device. */
+  const show = useCallback((m: Me | null) => {
+    setAccount(m?.account ?? null);
+    setLists(m?.lists ?? []);
+    setServerSaved(m?.saved ?? null);
+    setServerDown(m?.down ?? null);
+  }, []);
+
   // A stored key opens the character when the page loads.
   useEffect(() => {
     if (!stored.key || account) return;
@@ -93,8 +106,7 @@ export function useYou(restaurants: MapRestaurant[]): You {
       .me(stored.key)
       .then((m) => {
         if (!live) return;
-        setAccount(m.account);
-        setLists(m.lists);
+        show(m);
         if (m.account.answers?.type) save({ answers: m.account.answers });
       })
       .catch((e) => {
@@ -106,7 +118,7 @@ export function useYou(restaurants: MapRestaurant[]): You {
     return () => {
       live = false;
     };
-  }, [stored.key, account, save]);
+  }, [stored.key, account, save, show]);
 
   const byId = useMemo(() => new Map(restaurants.map((r) => [r.id, r])), [restaurants]);
   const listed = useMemo(() => {
@@ -148,6 +160,8 @@ export function useYou(restaurants: MapRestaurant[]): You {
     key: stored.key,
     account,
     lists,
+    serverSaved,
+    serverDown,
     community,
     opened,
     taste,
@@ -164,16 +178,14 @@ export function useYou(restaurants: MapRestaurant[]): You {
       const r = await run(() => api.createAccount(name, look, stored.answers, profile?.id ?? null));
       if (!r) return null;
       save({ key: r.key, welcomed: true });
-      setAccount(r.account);
-      setLists([]);
+      show({ account: r.account, lists: [], saved: [], down: null });
       return r.key;
     },
     restore: async (key) => {
       const m = await run(() => api.me(key));
       if (!m) return null;
       save({ key: key.trim().toUpperCase(), welcomed: true, answers: m.account.answers?.type ? m.account.answers : stored.answers });
-      setAccount(m.account);
-      setLists(m.lists);
+      show(m);
       return m.account;
     },
     change: async (c) => {
@@ -224,16 +236,14 @@ export function useYou(restaurants: MapRestaurant[]): You {
     },
     signOut: () => {
       save({ key: null });
-      setAccount(null);
-      setLists([]);
+      show(null);
     },
     deleteMe: async () => {
       if (!stored.key) return false;
       const ok = await run(() => api.deleteMe(stored.key!));
       if (ok) {
         save({ key: null });
-        setAccount(null);
-        setLists([]);
+        show(null);
       }
       return !!ok;
     },

@@ -182,7 +182,10 @@ declare
   a seated.accounts := seated.me(p_key);
 begin
   return json_build_object('account', seated.account_json(a),
-    'lists', coalesce((select json_agg(seated.list_json(l) order by l.updated_at desc) from seated.lists l where l.owner = a.id), '[]'::json));
+    'lists', coalesce((select json_agg(seated.list_json(l) order by l.updated_at desc) from seated.lists l where l.owner = a.id), '[]'::json),
+    'saved', coalesce((select json_agg(seated.saved_json(s) order by coalesce(s.saved_at, s.updated_at) desc, s.restaurant_id)
+      from seated.saved_places s where s.account_id = a.id), '[]'::json),
+    'down', seated.down_day(a.id));
 end $$;
 
 create or replace function public.update_me(p_key text, p_name text default null, p_avatar jsonb default null, p_answers jsonb default null, p_profile text default null)
@@ -567,6 +570,254 @@ revoke all on function public.create_plan(text[], date, text, int, text), public
   public.toggle_plan_vote(text, text, text) from public;
 grant execute on function public.create_plan(text[], date, text, int, text), public.get_plan(text, text),
   public.toggle_plan_vote(text, text, text) to anon, authenticated;
+
+-- ── Track 4: Friends, saved places & "down to eat" (seated.friendships) ─────────────────────────────────────
+-- [TRACK-4-FRIENDS]
+-- Two characters become friends when one opens the other's friend link (?friend=<code>). Friendship is mutual and is
+-- the only thing that lets one character read another's places: get_friends joins it at read time, so removing a friend
+-- or deleting a character closes the view at once. The code is not the account key: it opens a name and a face, no more.
+-- Rate limits count per account (an address is easy to change). presence is one day that passes: not in the backup.
+alter table seated.accounts add column if not exists friend_code text unique;
+alter table seated.accounts add column if not exists friend_tries int not null default 0;
+alter table seated.accounts add column if not exists friend_tries_since timestamptz;
+
+create table if not exists seated.friendships (
+  a uuid not null references seated.accounts (id) on delete cascade,
+  b uuid not null references seated.accounts (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (a, b),
+  check (a < b)
+);
+create index if not exists friendships_b on seated.friendships (b);
+
+create table if not exists seated.saved_places (
+  account_id uuid not null references seated.accounts (id) on delete cascade,
+  restaurant_id text not null check (restaurant_id ~ '^[a-z0-9][a-z0-9-]{0,48}$'),
+  saved boolean not null default false,
+  been boolean not null default false,
+  note text not null default '' check (char_length(note) <= 60),
+  saved_at timestamptz,
+  updated_at timestamptz not null default now(),
+  primary key (account_id, restaurant_id),
+  check (saved or been)
+);
+
+create table if not exists seated.presence (
+  account_id uuid primary key references seated.accounts (id) on delete cascade,
+  day date not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table seated.friendships enable row level security;
+alter table seated.saved_places enable row level security;
+alter table seated.presence enable row level security;
+revoke all on seated.friendships, seated.saved_places, seated.presence from public, anon, authenticated;
+
+-- A tip is one line. Tabs and line breaks become a space (so words stay apart); other control characters go.
+create or replace function seated.clean_tip(p text) returns text
+language plpgsql immutable as $$
+declare
+  t text := trim(regexp_replace(regexp_replace(coalesce(p, ''), '[\x01-\x08\x0e-\x1f\x7f]', '', 'g'), '\s+', ' ', 'g'));
+begin
+  if char_length(t) > 60 then
+    raise exception 'A tip holds at most 60 characters.' using errcode = 'P0001', hint = 'Shorten the tip.';
+  end if;
+  return t;
+end $$;
+
+-- 12 characters of Crockford base32 (60 bits), stored without dashes; seated.norm_key forgives how it is typed.
+create or replace function seated.new_friend_code() returns text
+language plpgsql volatile set search_path = seated, extensions as $$
+declare
+  alphabet constant text := '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  b bytea;
+  k text;
+begin
+  loop
+    b := extensions.gen_random_bytes(12);
+    k := '';
+    for i in 0..11 loop
+      k := k || substr(alphabet, (get_byte(b, i) % 32) + 1, 1);
+    end loop;
+    exit when not exists (select from seated.accounts where friend_code = k);
+  end loop;
+  return k;
+end $$;
+
+-- coalesce inside the update: two first calls at once end with the same code, so neither shared link is dead.
+create or replace function seated.ensure_friend_code(a seated.accounts) returns text
+language plpgsql volatile set search_path = seated, extensions as $$
+declare
+  c text := a.friend_code;
+begin
+  if c is null then
+    update seated.accounts set friend_code = coalesce(friend_code, seated.new_friend_code()) where id = a.id
+    returning friend_code into c;
+  end if;
+  return c;
+end $$;
+
+create or replace function seated.friend_count(p_id uuid) returns bigint
+language sql stable set search_path = seated as $$
+  select count(*) from seated.friendships f where f.a = p_id or f.b = p_id
+$$;
+
+create or replace function seated.down_day(p_id uuid) returns text
+language sql stable set search_path = seated as $$
+  select p.day::text from seated.presence p where p.account_id = p_id and p.day >= seated.today()
+$$;
+
+-- What a friend may see of a character. Call it only for a friend: it checks nothing itself.
+create or replace function seated.friend_json(o seated.accounts) returns json
+language sql stable set search_path = seated as $$
+  select json_build_object('id', o.id, 'name', o.name, 'avatar', o.avatar, 'down', seated.down_day(o.id),
+    'places', coalesce((select json_agg(json_build_object('id', s.restaurant_id, 'saved', s.saved, 'been', s.been, 'note', s.note,
+      'savedAt', s.saved_at) order by coalesce(s.saved_at, s.updated_at) desc, s.restaurant_id)
+      from seated.saved_places s where s.account_id = o.id), '[]'::json))
+$$;
+
+create or replace function seated.saved_json(s seated.saved_places) returns json
+language sql stable as $$
+  select json_build_object('id', s.restaurant_id, 'saved', s.saved, 'been', s.been, 'note', s.note, 'savedAt', s.saved_at,
+    'updatedAt', s.updated_at)
+$$;
+
+create or replace function public.friend_link(p_key text, p_rotate boolean default false)
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  self seated.accounts := seated.me(p_key);
+  c text;
+begin
+  if coalesce(p_rotate, false) then
+    update seated.accounts set friend_code = seated.new_friend_code() where id = self.id returning friend_code into c;
+  else
+    c := seated.ensure_friend_code(self);
+  end if;
+  return json_build_object('code', c);
+end $$;
+
+-- Who a friend link belongs to, before you add them: a name and a face only. null for a code nobody has.
+create or replace function public.friend_preview(p_code text)
+returns json language sql stable security definer set search_path = seated, extensions as $$
+  select json_build_object('name', o.name, 'avatar', o.avatar) from seated.accounts o
+  where char_length(seated.norm_key(p_code)) = 12 and o.friend_code = seated.norm_key(p_code)
+$$;
+
+-- A wrong code answers { friend: null } and never raises: a raise would roll back the count of tries.
+create or replace function public.add_friend(p_key text, p_code text)
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  c text := seated.norm_key(p_code);
+  self seated.accounts;
+  other seated.accounts;
+begin
+  -- Lock both characters first, always in the same order: calls at the same moment then count every try and keep the
+  -- cap of 50, and two people who add each other at once do not deadlock.
+  perform 1 from seated.accounts where key_hash = seated.sha(seated.norm_key(p_key)) or friend_code = c
+  order by id for no key update;
+  self := seated.me(p_key);
+  if self.friend_tries_since is null or self.friend_tries_since < now() - interval '1 hour' then
+    self.friend_tries := 0;
+    self.friend_tries_since := now();
+  end if;
+  if self.friend_tries >= 20 then
+    raise exception 'Too many friend attempts in the last hour.' using errcode = 'P0001', hint = 'Try again in an hour.';
+  end if;
+  update seated.accounts set friend_tries = self.friend_tries + 1, friend_tries_since = self.friend_tries_since where id = self.id;
+
+  if char_length(c) <> 12 then return json_build_object('friend', null); end if;
+  select * into other from seated.accounts where friend_code = c;
+  if not found then return json_build_object('friend', null); end if;
+  if other.id = self.id then
+    raise exception 'That is your own friend link.' using errcode = 'P0001', hint = 'Share it with a friend instead.';
+  end if;
+  if not exists (select from seated.friendships f where f.a = least(self.id, other.id) and f.b = greatest(self.id, other.id)) then
+    if seated.friend_count(self.id) >= 50 then
+      raise exception 'You already have 50 friends.' using errcode = 'P0001', hint = 'Remove a friend, then open the link again.';
+    end if;
+    if seated.friend_count(other.id) >= 50 then
+      raise exception 'This character already has 50 friends.' using errcode = 'P0001', hint = 'Ask them to remove a friend, then open the link again.';
+    end if;
+    insert into seated.friendships (a, b) values (least(self.id, other.id), greatest(self.id, other.id)) on conflict do nothing;
+  end if;
+  return json_build_object('friend', seated.friend_json(other));
+end $$;
+
+-- Removing a friend also changes your link, or they could walk back in through the old one. The new code comes first:
+-- it locks your row, so an add through the old link either finishes before this (and is deleted) or finds no code.
+create or replace function public.remove_friend(p_key text, p_friend uuid)
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  self seated.accounts := seated.me(p_key);
+  c text;
+begin
+  update seated.accounts set friend_code = seated.new_friend_code() where id = self.id returning friend_code into c;
+  delete from seated.friendships f where f.a = least(self.id, p_friend) and f.b = greatest(self.id, p_friend);
+  return json_build_object('code', c, 'removed', found);
+end $$;
+
+create or replace function public.get_friends(p_key text)
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  self seated.accounts := seated.me(p_key);
+begin
+  return coalesce((select json_agg(seated.friend_json(o) order by f.created_at desc, o.id)
+    from seated.friendships f join seated.accounts o on o.id = case when f.a = self.id then f.b else f.a end
+    where f.a = self.id or f.b = self.id), '[]'::json);
+end $$;
+
+-- One place: on your list (saved), eaten at (been), or both, with a tip your friends read. Neither takes it off.
+create or replace function public.save_place(p_key text, p_restaurant text, p_saved boolean default true, p_been boolean default false,
+  p_note text default '')
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  self seated.accounts := seated.me(p_key);
+  tip text := seated.clean_tip(p_note);
+  s seated.saved_places;
+begin
+  if p_restaurant is null or p_restaurant !~ '^[a-z0-9][a-z0-9-]{0,48}$' then
+    raise exception 'You can save Seated restaurants only.' using errcode = 'P0001', hint = 'Save a restaurant from the map.';
+  end if;
+  if not coalesce(p_saved, false) and not coalesce(p_been, false) then
+    delete from seated.saved_places where account_id = self.id and restaurant_id = p_restaurant;
+    return null;
+  end if;
+  if not exists (select from seated.saved_places where account_id = self.id and restaurant_id = p_restaurant)
+     and (select count(*) from seated.saved_places where account_id = self.id) >= 300 then
+    raise exception 'You can save at most 300 places.' using errcode = 'P0001', hint = 'Take a place off your list first.';
+  end if;
+  insert into seated.saved_places as sp (account_id, restaurant_id, saved, been, note, saved_at)
+  values (self.id, p_restaurant, coalesce(p_saved, false), coalesce(p_been, false), tip, case when p_saved then now() end)
+  on conflict (account_id, restaurant_id) do update set saved = excluded.saved, been = excluded.been, note = excluded.note,
+    saved_at = case when excluded.saved then coalesce(sp.saved_at, now()) end, updated_at = now()
+  returning * into s;
+  return seated.saved_json(s);
+end $$;
+
+-- "Down to eat" on one day, today up to 13 days ahead; null takes it back.
+create or replace function public.set_down(p_key text, p_day date default null)
+returns json language plpgsql security definer set search_path = seated, extensions as $$
+declare
+  self seated.accounts := seated.me(p_key);
+begin
+  if p_day is null then
+    delete from seated.presence where account_id = self.id;
+    return json_build_object('down', null);
+  end if;
+  if p_day < seated.today() or p_day > seated.today() + 13 then
+    raise exception 'Pick a day within the next two weeks.' using errcode = 'P0001', hint = 'Pick today or one of the 13 days after it.';
+  end if;
+  insert into seated.presence (account_id, day) values (self.id, p_day)
+  on conflict (account_id) do update set day = excluded.day, updated_at = now();
+  return json_build_object('down', p_day::text);
+end $$;
+
+revoke all on function public.friend_link(text, boolean), public.friend_preview(text), public.add_friend(text, text),
+  public.remove_friend(text, uuid), public.get_friends(text), public.save_place(text, text, boolean, boolean, text),
+  public.set_down(text, date) from public;
+grant execute on function public.friend_link(text, boolean), public.friend_preview(text), public.add_friend(text, text),
+  public.remove_friend(text, uuid), public.get_friends(text), public.save_place(text, text, boolean, boolean, text),
+  public.set_down(text, date) to anon, authenticated;
 
 -- Only the API is callable from outside.
 revoke all on all functions in schema seated from public, anon, authenticated;

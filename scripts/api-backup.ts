@@ -1,5 +1,5 @@
-// Nightly backup of the map's Supabase project "seated" (characters, lists, reports) to the Mac mini: Supabase's
-// free plan keeps none (Joel's go, 15 Nov 2026). Writes ~/.seated-archive/supabase/seated-YYYY-MM-DD.json (mode 600:
+// Nightly backup of the map's Supabase project "seated" (characters, lists, reports, friendships, saved places)
+// to the Mac mini: Supabase's free plan keeps none (Joel's go, 15 Nov 2026). Writes ~/.seated-archive/supabase/seated-YYYY-MM-DD.json (mode 600:
 // key hashes and IP hashes, never in the repo), keeps the newest 30. A failure pushes to the radar's ntfy topic.
 //   SUPABASE_ACCESS_TOKEN=... npx tsx scripts/api-backup.ts              back up now
 //   SUPABASE_ACCESS_TOKEN=... npx tsx scripts/api-backup.ts --restore <file>   put a backup back (adds only what is missing)
@@ -42,7 +42,7 @@ async function push(message: string): Promise<void> {
 
 async function backup(): Promise<void> {
   const [{ backup: b }] = await query<Array<{ backup: Backup }>>(DUMP_SQL);
-  if (!b || !Array.isArray(b.accounts) || !Array.isArray(b.lists) || !Array.isArray(b.reports)) {
+  if (!b || ![b.accounts, b.lists, b.reports, b.friendships, b.saved_places].every(Array.isArray)) {
     throw new Error('The backup came back without its tables. Fix: run `npx tsx scripts/api-schema.ts`, then this script again.');
   }
   mkdirSync(DIR, { recursive: true, mode: 0o700 });
@@ -51,7 +51,7 @@ async function backup(): Promise<void> {
   chmodSync(file, 0o600);
   const old = readdirSync(DIR).filter((f) => /^seated-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().slice(0, -KEEP);
   for (const f of old) unlinkSync(join(DIR, f));
-  console.log(`[backup] ${file}: ${b.accounts.length} characters, ${b.lists.length} lists, ${b.reports.length} reports`);
+  console.log(`[backup] ${file}: ${b.accounts.length} characters, ${b.lists.length} lists, ${b.reports.length} reports, ${b.friendships!.length} friendships, ${b.saved_places!.length} saved places`);
 }
 
 async function restore(path: string): Promise<void> {
