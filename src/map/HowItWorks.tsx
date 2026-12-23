@@ -413,6 +413,7 @@ function Folds({ data, contact }: { data: MapData | null; contact: string }) {
           your lists, tied to a key only you hold: no email, no password, no tracking. Lists you share in Community show your character's
           name. Delete your character any time under You (top right); its lists go with it.
         </p>
+        <p>Friends you add through a friend link see your saved places, tips and free nights; removing a friend stops sharing at once and makes a new link.</p>
       </Fold>
       <WhatsNew />
     </div>

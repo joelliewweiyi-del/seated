@@ -349,11 +349,13 @@ export function Trouble({ you }: { you: You }) {
 }
 
 /** "You": your character and what you can do with it. */
-export function YouPanel({ you, friendsSection, onWelcome, onLens, onClose }: { you: You; friendsSection?: ReactNode; onWelcome: (s: WelcomeStep) => void; onLens: (id: string) => void; onClose: () => void }) {
+export function YouPanel({ you, friendsSection, firstFriend, onWelcome, onLens, onClose }: { you: You; friendsSection?: ReactNode; firstFriend?: string; onWelcome: (s: WelcomeStep) => void; onLens: (id: string) => void; onClose: () => void }) {
   const ref = useFocus<HTMLDivElement>(null);
   const [showKey, setShowKey] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const a = you.account;
+  // Made on a friend's invite: a character with a name and a look, but no taste yet.
+  const noTaste = !!a && !you.answered;
   return (
     <div className="scrim" onClick={onClose}>
       <div ref={ref} tabIndex={-1} className="px dialog you" role="dialog" aria-modal="true" aria-labelledby="you-title" onClick={(e) => e.stopPropagation()}>
@@ -361,12 +363,17 @@ export function YouPanel({ you, friendsSection, onWelcome, onLens, onClose }: { 
           <Avatar look={a ? cleanLook(a.avatar) : null} size={64} />
           <div className="bubble">
             <h2 id="you-title">{a ? a.name : 'You'}</h2>
-            <p>{you.profile ? you.profile.name : 'Choose your character and the map finds your tables.'}</p>
+            <p>{you.profile ? you.profile.name : noTaste ? `${firstFriend ? `Friends with ${firstFriend}. ` : ''}Answer two questions for your picks.` : 'Choose your character and the map finds your tables.'}</p>
           </div>
         </div>
         {you.problem && <Trouble you={you} />}
         <div className="you-actions">
-          <button className="btn primary" onClick={() => onWelcome('list')}>
+          {noTaste && (
+            <button className="btn primary" onClick={() => onWelcome('scene')}>
+              Find my tables
+            </button>
+          )}
+          <button className={`btn${noTaste ? '' : ' primary'}`} onClick={() => onWelcome('list')}>
             My list
           </button>
           {you.profile && (
@@ -374,9 +381,11 @@ export function YouPanel({ you, friendsSection, onWelcome, onLens, onClose }: { 
               Show my picks
             </button>
           )}
-          <button className="btn" onClick={() => onWelcome('scene')}>
-            {you.answered ? 'Choose another character' : 'Choose your character'}
-          </button>
+          {!noTaste && (
+            <button className="btn" onClick={() => onWelcome('scene')}>
+              {you.answered ? 'Choose another character' : 'Choose your character'}
+            </button>
+          )}
           {a ? (
             <button className="btn" onClick={() => onWelcome('character')}>
               Change my character

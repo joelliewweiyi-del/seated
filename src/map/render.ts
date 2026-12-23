@@ -50,6 +50,9 @@ const michelinMark = (m: Pick<Marker, 'michelin'>) => (!m.michelin ? null : m.mi
  * a double tap step between them; a pinch rests wherever the thumbs leave it (Joel, 20 Dec 2026), between them too.
  */
 export const ZOOMS = [0.125, 0.25, 0.5, 1, 2, 3, 4];
+/** How far out the map goes by itself to show a few places at once (frameZoom in App.tsx). By hand nobody gets further out
+ *  than the first step; from out there you can drag, and zoom in. */
+export const FRAME_MIN = 1 / 16;
 /**
  * The crisp zoom `steps` away from z (steps is not 0). From between two steps, +1 is the one above and -1 the one below;
  * a step within 5% of z counts as z itself, so a press never moves only a hair.
@@ -61,7 +64,7 @@ export function stepZoom(z: number, steps: number): number {
     return i === -1 ? ZOOMS[last]! : ZOOMS[Math.min(last, i + steps - 1)]!;
   }
   const i = ZOOMS.map((s) => s < z / 1.05).lastIndexOf(true);
-  return i === -1 ? ZOOMS[0]! : ZOOMS[Math.max(0, i + steps + 1)]!;
+  return i === -1 ? Math.min(z, ZOOMS[0]!) : ZOOMS[Math.max(0, i + steps + 1)]!;
 }
 const MAX_IMAGES = 48;
 /** Bobbing in whole pixels: the selected sign, and your ring and lift. */
@@ -476,16 +479,16 @@ export class MapView {
   }
 
   /** Keeps the camera over the map. */
-  private clamp(p: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
-    const z = Math.max(ZOOMS[0]!, Math.min(ZOOMS.at(-1)!, p.z));
+  private clamp(p: { x: number; y: number; z: number }, min = Math.min(ZOOMS[0]!, this.cam.z)): { x: number; y: number; z: number } {
+    const z = Math.max(min, Math.min(ZOOMS.at(-1)!, p.z));
     const b = this.bounds;
     return { x: Math.max(b.x0, Math.min(b.x1, p.x)), y: Math.max(b.y0, Math.min(b.y1, p.y)), z };
   }
 
   /** Moves the camera smoothly. */
-  flyTo(sx: number, sy: number, z = this.cam.z): void {
+  flyTo(sx: number, sy: number, z = this.cam.z, min?: number): void {
     this.gestures.stop();
-    this.target = this.clamp({ x: sx, y: sy, z });
+    this.target = this.clamp({ x: sx, y: sy, z }, min);
     if (this.reducedMotion) {
       this.cam = { ...this.target };
       this.target = null;

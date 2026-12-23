@@ -130,7 +130,10 @@ describe('add_friend', () => {
 
   it('the newest friend comes first', async () => {
     const ana = await person('Ana');
-    for (const name of ['Bo', 'Cas', 'Dee']) await befriend(ana, await person(name));
+    for (const name of ['Bo', 'Cas', 'Dee']) {
+      await befriend(ana, await person(name));
+      await tick();
+    }
     expect((await friends(ana)).map((f) => f.name)).toEqual(['Dee', 'Cas', 'Bo']);
   });
 

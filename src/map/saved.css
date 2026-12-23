@@ -1,1 +1,122 @@
 /* Been and tips on the card (SavedUi.tsx). Kept apart from styles.css; it uses that file's tokens. */
+.btn.been-btn {
+  position: relative;
+  gap: 5px;
+  flex: none;
+  justify-content: center;
+  min-width: 34px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+/* The tap area is 36 px or more around the small button. */
+.btn.been-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+/* As the "Been ✓" pill of a friend (friends.css). */
+.btn.been-btn.on {
+  background: rgba(63, 174, 95, 0.2);
+  box-shadow: 0 0 0 1px var(--open, #3fae5f);
+  color: var(--ink);
+}
+/* One control more beside the name: on a narrow card the controls go under a long name. */
+.title-row:has(.been-btn) {
+  flex-wrap: wrap;
+}
+.title-row:has(.been-btn) > h2 {
+  flex: 1 1 130px;
+}
+/* With the word there is room beside a short name only; a longer name takes the line. */
+@media (min-width: 901px) {
+  .title-row:has(.been-btn) > h2 {
+    flex-basis: auto;
+  }
+}
+@media (max-width: 900px) {
+  .been-word {
+    display: none;
+  }
+  /* The room a 390 px screen leaves beside the buttons and the ✕ (styles.css). */
+  .title-row:has(.been-btn) > h2 {
+    flex-basis: 80px;
+  }
+}
+
+.tip {
+  margin: 10px 2px 0;
+}
+.tip-field {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  border-radius: 14px;
+  background: var(--glass-ctl);
+  box-shadow: var(--hair);
+}
+.tip-field:focus-within {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+.tip-field:has(.tip-clear:focus-visible) {
+  outline: 0;
+}
+.tip-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: 14px/1.3 var(--text);
+  color: var(--ink);
+}
+.tip-field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.tip-count {
+  flex: none;
+  padding: 0 8px;
+  font: 500 12px/1 var(--px);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.tip-clear {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  font: 600 13px/1 var(--px);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.tip-status {
+  margin: 4px 12px 0;
+  font-size: 12px;
+  color: var(--primary);
+}
+.tip-status:empty {
+  margin: 0;
+}
+.tip-status.bad {
+  color: #b8322a;
+}
+@media (max-width: 720px) {
+  .btn.small.been-btn {
+    min-width: 40px;
+  }
+  .tip-field {
+    min-height: 44px;
+  }
+  /* 16 px: iPhones zoom the page into a smaller field. */
+  .tip-field input {
+    font-size: 16px;
+  }
+  .tip-clear {
+    width: 44px;
+    height: 44px;
+  }
+}

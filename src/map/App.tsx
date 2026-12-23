@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useAiSearch, type AiSearch } from './aiSearch';
 import { ago, badgeStyle, codeOn, dateAt, dayIndex, dayLabel, formatTimeLabel, formatTimeParam, freeTimes, linkAt, loadData, opensOn, parseTimeWindow, phoneWords, STATUS_COLOUR, STATUS_WORD, statusOf, timeSpan, weekday, windowFit, type MapData, type MapRestaurant, type Status, type TimeWindow, type WindowFit } from './data';
-import { MapView, ZOOMS, type Marker } from './render';
+import { FRAME_MIN, MapView, ZOOMS, type Marker } from './render';
 import { DayFace, dayClass, KIND_WORD, Marks, matches, metres, michelinWords, RoomCanvas, useMore, useRemembered, bike } from './marks';
 import { HowItWorks } from './HowItWorks';
 import { Host, Nudge, Picker, type ListChoice } from './picker';
-import type { SeatedList } from './api';
+import type { Friend, SeatedList } from './api';
 import { Avatar, cleanLook, type Look } from './avatar';
 import { profileById } from './taste';
 import { picksFor, Trouble, Welcome, YouPanel, type WelcomeStep } from './welcome';
@@ -19,8 +19,8 @@ import { platformName } from '../shared/platforms';
 import { AlertButton, alertable } from './alerts';
 import { useSaved, type SavedStore } from './saved';
 import { BeenButton, TipInput } from './SavedUi';
-import { useFriends, type FriendsState } from './friends';
-import { FriendCardSummary, FriendCardThumbHeads, FriendInviteModal, FriendsStrip, YouFriendsSection } from './FriendsUi';
+import { rankFriendPlaces, useFriends, type FriendsState } from './friends';
+import { FriendCardSummary, FriendCardThumbHeads, FriendInviteModal, FriendsStrip, MutualHeads, YouFriendsSection } from './FriendsUi';
 import { CrewDock } from './Dock';
 import './party.css';
 
@@ -240,6 +240,13 @@ export function App() {
   const arrived = useRef(readUrl());
   // A friend link (?friend=<code>) opens the invite once. The code stays here: the link below is written without it.
   const [inviteCode, setInviteCode] = useState<string | null>(() => arrived.current.friendCode);
+  // Said for a few seconds once the two of you are friends: the invite closes, and nothing else confirms it.
+  const [newFriend, setNewFriend] = useState<Friend | null>(null);
+  useEffect(() => {
+    if (!newFriend) return;
+    const t = setTimeout(() => setNewFriend(null), 5000);
+    return () => clearTimeout(t);
+  }, [newFriend]);
   // Tables for 2 or 4 (Track 1, v1.2.0): in the link as ?p=4, set in the time dialog.
   const [party, setParty] = useState<2 | 4>(() => arrived.current.party);
   const pickParty = useCallback((n: 2 | 4) => {
@@ -280,11 +287,31 @@ export function App() {
   const friends = useFriends({ key: you.key, accountId: you.account?.id ?? null, serverDown: you.serverDown, day: day ?? '', mySavedIds: saved.ids });
   /** The map through your friends' places: one friend's, or all of them (null). */
   const openFriends = (friendId: string | null) => {
+    // Only when the places change: a second tap on the same friend changes no lens, and a frame left waiting would move
+    // the map at the next ♥.
+    if (lens?.kind !== 'friends' || friends.activeFriendId !== friendId) frameLens.current = true;
     friends.setActiveFriendId(friendId);
     setLens('friends');
     setSelected(null);
     setDialog(null);
     track('friends_lens', { of: friendId ? 'one' : 'all' });
+  };
+  /** Another friend in the strip: the map stays where it is when one of their places is in sight, else it slides to the
+   *  nearest one, at the same zoom. */
+  const pickFriend = (friendId: string | null) => {
+    friends.setActiveFriendId(friendId);
+    const view = viewRef.current;
+    if (!view) return;
+    const ids = new Set(rankFriendPlaces(friends.friends, friendId, saved.ids));
+    const to = view.target ?? view.cam;
+    const s = view.safe;
+    const pts = placed
+      .filter((p) => p.onMap && ids.has(p.r.id))
+      .map((p) => ({ x: p.ax, y: p.ay, sx: innerWidth / 2 + (p.ax - to.x) * to.z, sy: innerHeight / 2 + (p.ay - to.y) * to.z }));
+    if (!pts.length || pts.some((p) => p.sx >= s.left + 24 && p.sx <= innerWidth - s.right - 24 && p.sy >= s.top + 40 && p.sy <= innerHeight - s.bottom - 10)) return;
+    const near = pts.reduce((a, b) => (Math.hypot(b.x - to.x, b.y - to.y) < Math.hypot(a.x - to.x, a.y - to.y) ? b : a));
+    const c = centred(view, near.x, near.y, to.z, null);
+    view.flyTo(c.x, c.y, c.z);
   };
 
   // Where each restaurant stands.
@@ -616,10 +643,22 @@ export function App() {
     const view = viewRef.current;
     if (!frameLens.current || !view || !lens) return;
     frameLens.current = false;
-    const pts = placed.filter((p) => p.onMap && lens.ids.has(p.r.id)).map((p) => ({ x: p.ax, y: p.ay }));
+    // Best first, so of two groups as big the map shows the one with the better place (with a friend: what you both saved).
+    const at = (p: Placed) => lens.rank?.get(p.r.id) ?? 0;
+    const pts = placed.filter((p) => p.onMap && lens.ids.has(p.r.id)).sort((a, b) => at(a) - at(b)).map((p) => ({ x: p.ax, y: p.ay }));
     if (!pts.length) return;
     // Centred on the biggest group of its places that shows with names (zoom 0.25), in the map above the list.
-    const sheet = innerWidth <= 900 ? Math.round(innerHeight * NEAR_SHEET) + 36 : null;
+    const sheet = innerWidth <= 900 && rowsFor === lens.id ? Math.round(innerHeight * NEAR_SHEET) + 36 : null;
+    view.reveal(lens.ids);
+    // A handful of places (a friend's, what you both saved): all of them, as far out as that takes.
+    const middle = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+    const at6 = { x: middle(pts.map((p) => p.x)), y: middle(pts.map((p) => p.y)) };
+    const z6 = pts.length <= 6 ? frameZoom(view, at6, pts, sheet) : null;
+    if (z6) {
+      const c = centred(view, at6.x, at6.y, z6, sheet);
+      view.flyTo(c.x, c.y, c.z, FRAME_MIN);
+      return;
+    }
     const s = view.safe;
     const wx = (innerWidth - s.left - s.right) / 2 / 0.25 - 256;
     const wy = (innerHeight - s.top - (sheet ?? s.bottom)) / 2 / 0.25 - 128;
@@ -628,8 +667,7 @@ export function App() {
     const mean = (v: number[]) => v.reduce((t, x) => t + x, 0) / v.length;
     const c = centred(view, mean(group.map((p) => p.x)), mean(group.map((p) => p.y)), 0.25, sheet);
     view.flyTo(c.x, c.y, c.z);
-    view.reveal(lens.ids);
-  }, [lens, placed]);
+  }, [lens, placed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Funnel counts (track.ts): a visit, a card opened, a search settled. Never the words typed.
   const landed = useRef(false);
@@ -842,7 +880,7 @@ export function App() {
               onCharacter={() => openWelcome('scene')}
               onMine={() => openWelcome('list')}
               onTonight={() => goTonight('chip')}
-              strip={lens?.kind === 'friends' ? <FriendsStrip friends={friends} day={day} restaurants={data.restaurants} statusOf={statusOfR} onSharePicks={sharePicks} /> : null}
+              strip={lens?.kind === 'friends' ? <FriendsStrip friends={friends} day={day} restaurants={data.restaurants} statusOf={statusOfR} onFriend={pickFriend} onSharePicks={sharePicks} /> : null}
             />
           </TopBar>
 
@@ -880,6 +918,7 @@ export function App() {
                 filters={filters}
                 onFilters={setFilters}
                 lens={lens}
+                friends={friends}
                 favs={favs}
                 me={filters.near ? me : null}
                 query={query}
@@ -918,10 +957,20 @@ export function App() {
             }}
           />
           {planNote && <SharePlanBar id={planNote.id} title={plan?.title ?? ''} said={planNote.said} onClose={closePlanNote} />}
-          {Date.now() - Date.parse(data.generatedAt) > 6 * 3600_000 && (
-            <div className="px toast" role="status">
-              These calendars were read {ago(data.generatedAt)}.
+          {newFriend ? (
+            <div className="px toast friend" role="status">
+              <span className="fr-heads" aria-hidden="true">
+                <Avatar look={you.account ? cleanLook(you.account.avatar) : null} size={16} />
+                <Avatar look={cleanLook(newFriend.avatar)} size={16} />
+              </span>
+              <span>You and {newFriend.name} are now friends</span>
             </div>
+          ) : (
+            Date.now() - Date.parse(data.generatedAt) > 6 * 3600_000 && (
+              <div className="px toast" role="status">
+                These calendars were read {ago(data.generatedAt)}.
+              </div>
+            )
           )}
 
           <footer className="foot">
@@ -953,7 +1002,7 @@ export function App() {
           lists={lists}
           forYou={forYou}
           friendsChoice={friendsChoice}
-          own={{ id: 'mine', name: 'My list', by: 'On this device', line: '', ...count(saved.ids) }}
+          own={{ id: 'mine', name: 'My list', by: you.account ? 'On your character' : 'On this device', line: '', ...count(saved.ids) }}
           mine={mine}
           community={community}
           current={lens?.id ?? 'all'}
@@ -1018,6 +1067,7 @@ export function App() {
         <YouPanel
           you={you}
           friendsSection={<YouFriendsSection you={you} friends={friends} onOpenOverlap={openFriends} />}
+          firstFriend={friends.friends[0]?.name}
           onWelcome={openWelcome}
           onLens={(id) => {
             setLens(id);
@@ -1027,7 +1077,18 @@ export function App() {
           onClose={() => setDialog(null)}
         />
       )}
-      {inviteCode && <FriendInviteModal code={inviteCode} you={you} onAccept={friends.acceptFriend} onClose={() => setInviteCode(null)} />}
+      {inviteCode && (
+        <FriendInviteModal
+          code={inviteCode}
+          you={you}
+          onAccept={async (code, opts) => {
+            const friend = await friends.acceptFriend(code, opts);
+            if (friend) setNewFriend(friend);
+            return friend;
+          }}
+          onClose={() => setInviteCode(null)}
+        />
+      )}
     </div>
   );
 }
@@ -1058,6 +1119,21 @@ function fitZoom(view: MapView, at: { x: number; y: number }, pts: Array<{ x: nu
   const fits = (z: number) =>
     pts.every((p) => Math.abs(p.x - at.x) * z <= side && (p.y - at.y) * z >= -up && (p.y - at.y) * z <= down);
   return [...ZOOMS].reverse().find((z) => z <= max && z >= 0.25 && fits(z)) ?? 0.25;
+}
+
+/** The zoom at which a handful of places all show round their middle `at`: a crisp step with room for their names, else
+ *  as far out as it takes, a little inside the screen's edge (their names then hang inward, signLayout.ts); null when
+ *  that is further out than the map goes (FRAME_MIN). */
+function frameZoom(view: MapView, at: { x: number; y: number }, pts: Array<{ x: number; y: number }>, bottom: number | null): number | null {
+  const s = { ...view.safe, bottom: bottom ?? view.safe.bottom };
+  const cy = (s.top + (innerHeight - s.bottom)) / 2 + 24; // as `centred` does
+  const across = Math.max(1, ...pts.map((p) => Math.abs(p.x - at.x)));
+  const along = Math.max(1, ...pts.map((p) => Math.abs(p.y - at.y)));
+  const most = (beside: number) => Math.min(((innerWidth - s.right - s.left) / 2 - beside) / across, (cy - s.top - 40) / along, (innerHeight - s.bottom - cy - 10) / along);
+  const crisp = [0.25, ZOOMS[0]!].find((z) => z <= most(80));
+  if (crisp) return crisp;
+  const z = Math.min(most(28), ZOOMS[0]! * 0.96);
+  return z >= FRAME_MIN ? z : null;
 }
 
 function nextOpenDay(data: MapData, day: string, shown: (r: MapRestaurant) => boolean): string | null {
@@ -1371,7 +1447,7 @@ function Find(p: {
 }
 
 /** One restaurant as a row, in the list and under the search: status, name, marks, area and the day's badge. */
-function PlaceRow({ r, s, fit, data, day, fav, lead = '', onPick }: { r: MapRestaurant; s: Status; fit: WindowFit; data: MapData; day: string; fav: boolean; lead?: string; onPick: (id: string) => void }) {
+function PlaceRow({ r, s, fit, data, day, fav, beside, lead = '', onPick }: { r: MapRestaurant; s: Status; fit: WindowFit; data: MapData; day: string; fav: boolean; beside?: ReactNode; lead?: string; onPick: (id: string) => void }) {
   const next = s !== 'open' && r.readable ? firstFree(r, data, day) : null;
   return (
     <>
@@ -1381,6 +1457,7 @@ function PlaceRow({ r, s, fit, data, day, fav, lead = '', onPick }: { r: MapRest
         <span className="nm">
           {r.name}
           {fav && <span className="fav-dot" aria-label="saved"> ♥</span>}
+          {beside}
         </span>
         <Marks r={r} />
         <span className="ar">
@@ -1466,6 +1543,7 @@ interface ListProps {
   onFilters: (f: Filters) => void;
   /** The lens the list is seen through, or null for every restaurant. */
   lens: Lens | null;
+  friends: FriendsState;
   /** Opens the list picker. */
   favs: Set<string>;
   /** Where distances start, when "Near me" is on. */
@@ -1517,6 +1595,7 @@ function List(p: ListProps) {
           a.r.name.localeCompare(b.r.name),
     );
   const guide = p.lens;
+  const withFriend = guide?.kind === 'friends' ? p.friends.friends.find((x) => x.id === p.friends.activeFriendId)?.name : undefined;
   const seen = p.placed.filter((x) => (q ? matches(x.r, q) || !!p.ai?.ids?.has(x.r.id) : inLens(p.lens, x.r)));
   const openCount = seen.filter((x) => p.fitOf(x.r).kind === 'match').length;
   const hotOpen = seen.filter((x) => x.r.hot && p.fitOf(x.r).kind === 'match').length;
@@ -1562,7 +1641,7 @@ function List(p: ListProps) {
         <p className="sum">
           {q
             ? `${seen.length} of all ${p.placed.length} restaurants match, for ${partyWord(p.data)}`
-            : `for ${partyWord(p.data)}, of ${guide ? (guide.kind === 'guide' ? `${seen.length} ${guide.title} picks` : `${seen.length} in “${guide.title}”`) : `${p.placed.length} restaurants`}`}
+            : `for ${partyWord(p.data)}, of ${guide ? (guide.kind === 'guide' ? `${seen.length} ${guide.title} picks` : withFriend ? `${seen.length} with ${withFriend}` : `${seen.length} in “${guide.title}”`) : `${p.placed.length} restaurants`}`}
           {hotOpen ? `; ${hotOpen} hard to get` : ''}
           {p.me && !p.me.note ? ', nearest first' : ''} · read {ago(p.data.generatedAt)}
           {guide && !q && (guide.by || guide.url || (guide.kind !== 'guide' && guide.line)) && (
@@ -1640,7 +1719,7 @@ function List(p: ListProps) {
           return (
             <li key={r.id}>
               {head && (g === 'unknown' && !q ? <RestFold n={rest} open onToggle={() => setRestOpen(false)} /> : <div className="group label">{g === 'open' && w ? `Free ${formatTimeLabel(w)}` : GROUP_WORD[g]}</div>)}
-              <PlaceRow r={r} s={s} fit={fit} data={p.data} day={p.day} fav={p.lens?.kind !== 'mine' && p.favs.has(r.id)} lead={p.me ? `${bike(m)} · ` : ''} onPick={p.onPick} />
+              <PlaceRow r={r} s={s} fit={fit} data={p.data} day={p.day} fav={p.lens?.kind !== 'mine' && p.favs.has(r.id)} beside={p.favs.has(r.id) && <MutualHeads restaurantId={r.id} friends={p.friends} />} lead={p.me ? `${bike(m)} · ` : ''} onPick={p.onPick} />
             </li>
           );
         })}
@@ -1779,7 +1858,6 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, friends,
   // Calendar: weeks from the Monday on or before the first day.
   const lead = (weekday(data.start) + 6) % 7;
   const cells: Array<string | null> = [...Array(lead).fill(null), ...Array.from({ length: data.days }, (_, i) => dateAt(data, i))];
-  const [scroller, more, check] = useMore<HTMLDivElement>(r.id);
   const [noPhoto, setNoPhoto] = useState(false);
   useEffect(() => setNoPhoto(false), [r.id]);
   // On a phone the card opens small: who, the free times, Book and one line of links (Joel, 25 Nov 2026: "just
@@ -1787,6 +1865,7 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, friends,
   const narrow = useNarrow();
   const [full, setFull] = useState(false);
   useEffect(() => setFull(false), [r.id]);
+  const [scroller, more, check] = useMore<HTMLDivElement>(`${r.id}${full}`);
   const route = `https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}&travelmode=bicycling`;
   // A full day can still turn free: Alert me leads, and on the small card the booking page moves under More.
   const alert = alertable(r, status) && !walkIn(r);
@@ -1858,8 +1937,48 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, friends,
         )}
       </section>
     );
+  // On a phone the day's state comes before these: it has to show above the actions, in half a screen.
+  const about = (
+    <>
+      {(words || r.hot) && (
+        <p className="distinction">
+          <Marks r={r} />
+          <span>{[words, r.hot ? 'hard to get' : null].filter(Boolean).join(' · ')}</span>
+        </p>
+      )}
+      {r.g.length > 0 && (
+        <p className="where guides">
+          In{' '}
+          {data.guides
+            .filter((g) => r.g.includes(g.id))
+            .map((g, i) => (
+              <span key={g.id}>
+                {i > 0 && ' · '}
+                <span className="pair">
+                  <button className="link" onClick={() => onLens(g.id)} title={g.line}>
+                    {g.short}
+                  </button>
+                  {g.notes?.[r.id] && (
+                    <>
+                      {' '}
+                      <a className="note" href={g.notes[r.id]!.url} target="_blank" rel="noopener noreferrer" title={`The review in ${g.by}, ${g.notes[r.id]!.year}`}>
+                        {g.notes[r.id]!.score} ({g.notes[r.id]!.year}) ↗
+                      </a>
+                    </>
+                  )}
+                </span>
+              </span>
+            ))}
+        </p>
+      )}
+      {offMap && <p className="where">Outside the drawn city: its sign stands in the fog.</p>}
+    </>
+  );
   return (
     <section className="px card">
+      <button className="btn small close" onClick={onClose} aria-label="Close">
+        ✕
+      </button>
       <div className="card-scroll" ref={scroller} onScroll={check}>
         {/* Their own photo with stickers on it (Joel, 24 Nov 2026: "add the link to the Instagram and photos. Very Gen Z"):
             the Instagram handle and our pixel room. A photo that fails to load falls back to the room alone. */}
@@ -1873,24 +1992,18 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, friends,
               <RoomCanvas kind={r.kind} status={status} free={times.length || 3} seed={seed} />
             </div>
             {r.ig && <IgSticker ig={r.ig} />}
-            <button className="btn small close" onClick={onClose} aria-label="Close">
-              ✕
-            </button>
           </div>
         ) : (
           <div className="room">
             <RoomCanvas kind={r.kind} status={status} free={times.length || 3} seed={seed} animate />
             {r.ig && <IgSticker ig={r.ig} />}
-            <button className="btn small close" onClick={onClose} aria-label="Close">
-              ✕
-            </button>
           </div>
         )}
         <div className="card-body">
           <div className="title-row">
             <h2>{r.name}</h2>
             <div className="title-actions">
-              <button className={`btn small save${onList ? ' on' : ''}`} aria-pressed={onList} onClick={() => saved.toggleSaved(r.id)} title={onList ? 'On your list, on this device' : 'Add to your list, on this device'}>
+              <button className={`btn small save${onList ? ' on' : ''}`} aria-pressed={onList} onClick={() => saved.toggleSaved(r.id)} title={you.account ? (onList ? 'Saved to your character' : 'Save to your character') : onList ? 'On your list, on this device' : 'Add to your list, on this device'}>
                 {onList ? '♥ My list' : '♡ My list'}
               </button>
               <BeenButton r={r} saved={saved} you={you} />
@@ -1902,38 +2015,7 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, friends,
             {KIND_WORD[r.kind] ?? 'Restaurant'} · {r.area}
           </p>
           <FriendCardSummary restaurantId={r.id} friends={friends} onOpenFriend={onFriend} />
-          {(words || r.hot) && (
-            <p className="distinction">
-              <Marks r={r} />
-              <span>{[words, r.hot ? 'hard to get' : null].filter(Boolean).join(' · ')}</span>
-            </p>
-          )}
-          {r.g.length > 0 && (
-            <p className="where guides">
-              In{' '}
-              {data.guides
-                .filter((g) => r.g.includes(g.id))
-                .map((g, i) => (
-                  <span key={g.id}>
-                    {i > 0 && ' · '}
-                    <span className="pair">
-                      <button className="link" onClick={() => onLens(g.id)} title={g.line}>
-                        {g.short}
-                      </button>
-                      {g.notes?.[r.id] && (
-                        <>
-                          {' '}
-                          <a className="note" href={g.notes[r.id]!.url} target="_blank" rel="noopener noreferrer" title={`The review in ${g.by}, ${g.notes[r.id]!.year}`}>
-                            {g.notes[r.id]!.score} ({g.notes[r.id]!.year}) ↗
-                          </a>
-                        </>
-                      )}
-                    </span>
-                  </span>
-                ))}
-            </p>
-          )}
-          {offMap && <p className="where">Outside the drawn city: its sign stands in the fog.</p>}
+          {!narrow && about}
           <div className="state">
             <span className="stud" style={{ background: STATUS_COLOUR[status] }} />
             <div>
@@ -1949,6 +2031,7 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, friends,
               {r.readable && <span className="seen">Seen {ago(r.readAt)}: {r.goneMin ? `freed tables go in ${formatPace(r.goneMin)}.` : 'tables can go fast.'}</span>}
             </div>
           </div>
+          {narrow && about}
           {status === 'open' &&
             [
               ['Lunch', lunch],

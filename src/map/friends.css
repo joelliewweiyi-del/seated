@@ -1,1 +1,418 @@
 /* Friends (FriendsUi.tsx). Kept apart from styles.css; it uses that file's tokens. */
+
+/* Heads that overlap, each in a cream ring. */
+.fr-heads {
+  display: inline-flex;
+  flex: none;
+}
+.fr-heads .avatar {
+  border-radius: 5px;
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+.fr-heads .avatar + .avatar {
+  margin-left: -5px;
+}
+.fr-pill {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(63, 174, 95, 0.2);
+  color: var(--ink);
+  font: 600 11px/1 var(--px);
+  white-space: nowrap;
+}
+.fr-pill.down {
+  background: var(--sun);
+}
+
+/* ── the invite ── */
+.fr-scrim {
+  z-index: 12;
+}
+.fr-invite {
+  width: min(380px, 100%);
+  padding: 24px 22px 14px;
+  text-align: center;
+}
+.fr-two {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.fr-two .avatar {
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px rgba(43, 39, 51, 0.2);
+}
+.fr-table {
+  image-rendering: pixelated;
+}
+.fr-table .flame {
+  animation: flicker 0.9s steps(1) infinite;
+}
+.fr-table .flame.b {
+  animation-delay: -0.45s;
+}
+.dialog.fr-invite h2 {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.dialog.fr-invite p {
+  margin: 0 auto;
+  max-width: 30ch;
+  color: var(--ink-2);
+  text-wrap: balance;
+}
+.dialog.fr-invite .trouble {
+  max-width: none;
+  margin-top: 12px;
+  color: var(--ink);
+}
+.dialog.fr-invite .fr-as {
+  margin-top: 16px;
+  font-size: 13px;
+}
+.dialog.fr-invite .btn {
+  width: 100%;
+  min-height: 48px;
+  margin: 14px 0 0;
+  justify-content: center;
+}
+.dialog.fr-invite .fr-as + .btn {
+  margin-top: 8px;
+}
+.dialog.fr-invite .btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+/* While it joins, the button keeps its colour: it is working, not off. */
+.dialog.fr-invite[aria-busy='true'] .btn.primary:disabled {
+  opacity: 1;
+}
+.fr-name {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+.fr-name input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--hair);
+  color: var(--ink);
+  font: 16px/1.2 var(--text); /* under 16 px an iPhone zooms the page on focus */
+}
+.dialog.fr-invite .fr-name .btn {
+  flex: none;
+  width: 48px;
+  margin: 0;
+  padding: 0;
+}
+.dialog.fr-invite form > .btn {
+  margin-top: 10px;
+}
+.fr-quiet {
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 16px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+/* ── the whole card: one line, and the tips under it ── */
+.fr-card {
+  margin: 6px 0 2px;
+}
+.fr-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 13px/1.2 var(--px);
+  text-align: left;
+  cursor: pointer;
+}
+.fr-line .fr-heads {
+  margin: 0 2px;
+}
+/* One friend with a tip: the tip is the line. Nothing to open. */
+.fr-line.inline {
+  margin: 0;
+  padding: 5px 0;
+  font: 13px/18px var(--text);
+  cursor: default;
+}
+.fr-line.inline .fr-say {
+  flex: 0 1 auto;
+}
+.fr-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fr-tips-n {
+  flex: none;
+  color: var(--primary);
+}
+.fr-caret {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: -3px 4px 0 2px;
+  border: solid var(--ink-2);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.fr-line[aria-expanded='true'] .fr-caret {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+.fr-tips {
+  list-style: none;
+  margin: 4px 0 6px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.4);
+}
+@media (max-width: 900px) {
+  /* Two rows and a bit of the next, then its own scroll. It opens clear of the card's actions, which stick over its last
+     125 px, and of the first line of the status plate under it: "tables free" stays in sight. */
+  .fr-tips {
+    max-height: 72px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scroll-margin-bottom: 194px;
+  }
+  /* More tips below: the last 16 px fade, as the list panel's end does; gone at the last tip. */
+  .fr-tips.fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  }
+}
+.fr-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.fr-tips .avatar {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(43, 39, 51, 0.2);
+}
+.fr-say {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fr-say .link {
+  line-height: inherit;
+}
+
+/* ── the small phone card: over the corner of the 40 px thumbnail, with no width or height of its own ── */
+.fr-thumb {
+  position: relative;
+  align-self: center;
+  width: 0;
+  height: 40px;
+  margin-left: -10px; /* takes back the row's gap, so the name stays where it was */
+}
+.fr-thumb .fr-heads {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+}
+.fr-thumb .avatar {
+  border-radius: 4px;
+}
+.fr-thumb .avatar + .avatar {
+  margin-left: -5px;
+}
+
+/* ── the strip: whose places ── */
+.fr-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.fr-pills {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  padding: 2px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  scroll-padding: 0 8px;
+}
+.fr-pills::-webkit-scrollbar {
+  display: none;
+}
+.fr-pills .chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 12px;
+}
+.fr-pills .chip:has(.avatar) {
+  padding-left: 8px;
+}
+.fr-pills .avatar {
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px rgba(43, 39, 51, 0.2);
+}
+.fr-pill-name {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+.fr-both {
+  font-size: 12px;
+  line-height: 1.2;
+}
+/* A row of the list: beside your ♥, who saved it too. */
+.fr-mutual {
+  display: inline-flex;
+  margin-left: 5px;
+  vertical-align: -3px;
+}
+.find .fr-send {
+  flex: none;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.fr-send:disabled {
+  opacity: 0.6;
+}
+.fr-none {
+  margin: 4px 8px 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.fr-strip .trouble {
+  margin: 6px 2px 2px;
+}
+
+/* ── You ── */
+.fr-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+.fr-you-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.dialog .fr-you-actions .btn {
+  margin: 4px 0;
+}
+.fr-you-actions .link,
+.fr-remove {
+  min-height: 40px;
+  color: var(--ink-2);
+}
+.fr-said {
+  color: var(--ink);
+  font: 600 13px/1.2 var(--px);
+}
+.fr-link {
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--hair);
+  font: 13px/1.2 var(--text);
+}
+.fr-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.fr-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fr-list li + li {
+  border-top: 1px solid rgba(43, 39, 51, 0.1);
+}
+.fr-friend {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.fr-friend .avatar {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(43, 39, 51, 0.2);
+}
+.fr-friend-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 15px/1.2 var(--px);
+}
+.fr-saved {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.fr-friend:hover .fr-friend-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fr-remove {
+  flex: none;
+  width: 62px;
+  text-align: right;
+  text-decoration: none;
+}
+.fr-remove.sure,
+.fr-you-actions .fr-reset.sure {
+  color: #b8322a;
+}
+.fr-reset {
+  min-width: 72px; /* "Sure?" is shorter: what stands beside it stays put */
+  text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fr-table .flame {
+    animation: none;
+  }
+}

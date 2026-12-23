@@ -365,6 +365,9 @@ describe('zoom buttons, wheel and double tap from a pinched zoom', () => {
     expect(stepZoom(4, 1)).toBe(4);
     expect(stepZoom(0.125, -1)).toBe(0.125);
     expect(stepZoom(0.14, -1)).toBe(0.125);
+    // Framed further out than the first step (FRAME_MIN): − never zooms in, + goes to the first step.
+    expect(stepZoom(0.07, -1)).toBe(0.07);
+    expect(stepZoom(0.07, 1)).toBe(0.125);
   });
 });
 

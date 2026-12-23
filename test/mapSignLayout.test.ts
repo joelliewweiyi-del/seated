@@ -182,4 +182,15 @@ describe('sign layout rules', () => {
     expect(L.pins.map((d) => d.m.id)).toEqual(['off']);
     expect(L.boards.map((b) => b.d.m.id)).toEqual(['named']);
   });
+
+  it('framed further out than the first step, a place at the edge of a phone keeps its name: the board hangs inward', () => {
+    const s = SCREENS[1]!;
+    const at = (id: string, x: number): Spot<M> => ({ m: { ...byId.get(id)!, id, rank: 500 }, x, y: 400 });
+    const L = check([at('cafe-de-klepel', 28), at('alba', s.W - 28)], opts(0.07, s), 'framed');
+    expect(L.boards.map((b) => b.d.m.id).sort()).toEqual(['alba', 'cafe-de-klepel']);
+    for (const b of L.boards) {
+      expect(b.left).toBeGreaterThanOrEqual(0);
+      expect(b.left + b.w).toBeLessThanOrEqual(s.W);
+    }
+  });
 });

@@ -1,1 +1,182 @@
 /* The friends dock (Dock.tsx). Kept apart from styles.css; it uses that file's tokens. */
+/* A wide screen: right of the zoom buttons (left 12 px, 44 px wide), on their baseline, so above the credit; it ends
+   12 px short of the list panel (384 px wide, 12 px from the right). */
+.crew {
+  --crew-pill: 36px;
+  position: absolute;
+  left: 64px;
+  bottom: calc(40px + env(safe-area-inset-bottom));
+  max-width: calc(100vw - 472px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.crew > * {
+  pointer-events: auto;
+}
+/* One row; more friends than fit scroll sideways. */
+.crew-row {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.crew-row::-webkit-scrollbar {
+  display: none;
+}
+.crew .px {
+  border-radius: 999px;
+}
+.crew button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--crew-pill);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass-ctl);
+  box-shadow: var(--hair);
+  color: var(--ink);
+  font: 600 14px/1 var(--px);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.crew button:active {
+  transform: scale(0.97);
+}
+.crew button:focus-visible {
+  outline-offset: -3px; /* the row clips what stands outside it */
+}
+.crew .crew-me,
+.crew .crew-friend {
+  padding-left: 7px;
+}
+.crew .crew-me.on {
+  background: var(--sun);
+}
+.crew-head {
+  display: flex;
+}
+.crew-name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+.crew-day {
+  margin-left: -2px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+/* Down on the day the map shows. */
+.crew .crew-friend.same {
+  background: rgba(247, 201, 72, 0.28);
+  box-shadow: 0 0 0 2px var(--sun);
+}
+/* What the last tap left to say: beside the row. */
+.crew-tell {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+}
+.crew .crew-send {
+  background: var(--primary);
+  box-shadow: none;
+  color: #fff;
+}
+.crew .crew-x {
+  width: var(--crew-pill);
+  padding: 0;
+  justify-content: center;
+  background: none;
+  box-shadow: none;
+}
+.crew-said {
+  padding: 0 4px 0 12px;
+  font: 600 14px/1 var(--px);
+}
+.crew-tell:has(.crew-trouble) {
+  width: 290px; /* the row beside it gives way, not the words */
+  border-radius: 16px;
+  background: var(--glass-strong);
+}
+.crew-trouble {
+  padding: 4px 4px 4px 10px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+@media (max-width: 900px) {
+  /* One slim row, 44 px: you, the first friend who is down, and the others as heads. */
+  .crew {
+    left: 12px;
+    max-width: calc(100vw - 24px);
+    align-items: flex-end;
+    gap: 6px;
+  }
+  /* The tap area takes the row's edge too: 44 px. */
+  .crew button {
+    position: relative;
+  }
+  .crew button::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  /* After the first, a head alone: its name and day stay for a screen reader. */
+  .crew .crew-friend ~ .crew-friend {
+    padding: 0 6px;
+  }
+  .crew-friend ~ .crew-friend :is(.crew-name, .crew-day) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* "Tell friends" (8 seconds) and a problem take the friends' room, beside your own pill: never a second row. */
+  .crew:has(.crew-tell) .crew-friend {
+    display: none;
+  }
+  .crew:has(.crew-tell) .crew-row {
+    flex: none;
+  }
+  .crew-tell:has(.crew-trouble) {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .app:has(> .scrim) .crew {
+    visibility: hidden;
+  }
+}
+/* Upright: over the closed list bar. An open list or card takes its place. The notes that stood there (the stale toast
+   and the plan's link, 96 px up) move above it. */
+@media (max-width: 900px) and (min-height: 501px) {
+  .crew {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  .app:has(> .side:not(.collapsed)) > .crew {
+    display: none;
+  }
+  .app:has(> .side.collapsed):has(> .crew) > :is(.toast, .plan-bar) {
+    bottom: calc(146px + env(safe-area-inset-bottom));
+  }
+}
+/* A phone on its side: the list is a 340 px column at the right, so the dock stands left of it, over the credit. */
+@media (max-width: 900px) and (max-height: 500px) {
+  .crew {
+    bottom: calc(32px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 372px);
+  }
+}

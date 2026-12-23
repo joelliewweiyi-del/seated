@@ -761,10 +761,12 @@ a {
     opacity: 1;
   }
 }
-.room .close {
+/* Outside the scrolling box: it stays in the corner while the card scrolls. */
+.card > .close {
   position: absolute;
+  z-index: 2;
   top: 8px;
-  right: 8px;
+  right: 12px;
 }
 .room .back {
   position: absolute;
@@ -1094,8 +1096,23 @@ a {
   left: 50%;
   top: calc(var(--top-h, 60px) + 10px);
   transform: translateX(-50%);
+  width: max-content; /* from the middle of the screen it has only half of it, and broke a short line in two */
+  max-width: calc(100vw - 24px);
   padding: 9px 14px;
   font: 500 13px/1.2 var(--px);
+}
+.toast.friend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* A wide screen: at the left, as the plan's bar (plan.css), clear of the list panel (384 px at the right). */
+@media (min-width: 901px) {
+  .toast {
+    left: 16px;
+    transform: none;
+    max-width: calc(100vw - 384px - 48px);
+  }
 }
 
 /* ── phones ──────────────────────────────────────────────────────────── */
@@ -1197,6 +1214,9 @@ a {
   }
   .room {
     padding-top: 4px;
+  }
+  .card > .close {
+    right: 8px;
   }
   /* Thumb-sized targets: 44 px or more. */
   .btn {
@@ -2100,6 +2120,23 @@ a {
     font-size: 13px;
   }
 }
+/* The whole card in half a phone screen: a lower photo, so the day's state shows above the actions. The pixel room
+   stands left of the ✕. */
+@media (max-width: 900px) {
+  .side.has-card .room.snap {
+    height: 88px;
+  }
+  .side.has-card .sticker.mini-room {
+    right: 60px;
+    bottom: 9px;
+  }
+  /* The ✕ stays in the corner while the card scrolls: the row's buttons stop left of it. A name too wide to share the row
+     stands close above them, or "tables free" would slide under the actions. */
+  .side.has-card .card .title-row {
+    padding-right: 48px;
+    row-gap: 2px;
+  }
+}
 
 /* The phone card, small (Card in App.tsx, Joel, 25 Nov 2026): one head line, the free times in one row, Book, links. */
 .card.mini {
@@ -2370,7 +2407,7 @@ a {
 }
 .card.mini .close,
 .card.mini .more,
-.card .room .close {
+.card > .close {
   width: 40px;
   min-height: 40px;
   height: 40px;
@@ -2385,8 +2422,17 @@ a {
   background: rgba(255, 207, 74, 0.85);
   border-top: 1px solid rgba(43, 39, 51, 0.15);
 }
+.card > .close {
+  background: var(--panel);
+}
 .side.has-card .card .actions {
   background: var(--glass-strong);
+}
+/* On a phone the actions stick over the card's own text: solid, so none of it shows through. */
+@media (max-width: 900px) {
+  .side.has-card .card .actions {
+    background: var(--panel);
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .px,

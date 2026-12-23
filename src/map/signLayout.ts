@@ -106,7 +106,7 @@ export function layoutSigns<M extends SignMarker>(spots: Array<Spot<M>>, o: Layo
         },
   );
   // Names from the city view in; zoomed further out only free places keep theirs.
-  const named = (m: M) => !m.pin && (z >= 0.25 || (z >= 0.125 && m.rank >= 300));
+  const named = (m: M) => !m.pin && (z >= 0.25 || m.rank >= 300);
   // Under a panel: not drawn at all, unless selected.
   const shown = order.filter((d) => d.m.id === selected || !(d.y < s.top || d.y > H - s.bottom + 20 || d.x < s.left || d.x > W - s.right));
 
@@ -170,7 +170,11 @@ export function layoutSigns<M extends SignMarker>(spots: Array<Spot<M>>, o: Layo
     }
     const w = o.width(d.m);
     const r = { x: Math.round(d.x - w / 2), y: d.y - 32, w, h: SIGN_H };
-    if (free(r, d) || special(d.m)) add(d, r);
+    // Further out than the first step the map only goes to show a few places at once (FRAME_MIN in render.ts), some of
+    // them at the screen's edge: their boards hang inward.
+    const hung = z < 0.125 && !special(d.m) ? slot(d, w) : null;
+    if (hung) add(d, hung);
+    else if (free(r, d) || special(d.m)) add(d, r);
     else pins.push(d);
   }
   // Near in, the selected and hovered signs take a slot after everyone else, so they never push a neighbour; with no

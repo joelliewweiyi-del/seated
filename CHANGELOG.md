@@ -2,6 +2,13 @@
 
 Generated from data/releases.json by `npm run release -- --sync`. Edit that file, not this one.
 
+## v1.3.0 (2026-12-23): Friends on the map, shared tips, and Down for dinner
+
+- Share a private friend link from You to connect characters, with no email or password; reset the link or remove a friend any time.
+- Your saved list now syncs with your character. Mark places as Been and leave tips of up to 60 characters that only your friends can see.
+- Open the Friends lens in Showing to see what friends saved, filter to one friend to see the places you have in common, and send picks straight into a voting plan.
+- Toggle Down for dinner on the dock at the bottom left to show friends which evening you want to eat out.
+
 ## v1.2.3 (2026-12-23): Two more restaurants, and live calendars for Franzen and Wils
 
 - The map now shows 86 dinner spots: added Vis aan de Schelde, with live tables from its Guestplan calendar, and Hakata Senpachi, which you book on its own site.
