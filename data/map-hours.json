@@ -503,6 +503,18 @@
       ],
       "from": "https://restaurantflore.com/"
     },
+    "franzen": {
+      "open": [
+        "Su",
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://www.franzen.amsterdam/"
+    },
     "fuku-ramen": {
       "open": [
         "We",
@@ -546,6 +558,18 @@
         "Sa"
       ],
       "from": "https://www.restaurantgitane.nl/"
+    },
+    "hakata-senpachi": {
+      "open": [
+        "Su",
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://hakatasenpachi.com/contact-and-reservation/"
     },
     "helling-7": {
       "open": [
@@ -1017,6 +1041,18 @@
       ],
       "from": "https://www.vinkeles.com/"
     },
+    "vis-aan-de-schelde": {
+      "open": [
+        "Su",
+        "Mo",
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://visaandeschelde.nl/contact/"
+    },
     "vrr": {
       "open": [
         "Tu",
@@ -1047,6 +1083,16 @@
         "Sa"
       ],
       "from": "https://www.weinlokalstern.nl/"
+    },
+    "wils": {
+      "open": [
+        "Tu",
+        "We",
+        "Th",
+        "Fr",
+        "Sa"
+      ],
+      "from": "https://www.restaurantwils.nl/homenl"
     },
     "zoldering": {
       "open": [

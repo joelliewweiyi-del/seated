@@ -22,11 +22,12 @@ const SITES_AT_ONCE = 5;
 const SITE_TIMEOUT_MS = 10_000;
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-/** Embeds that do not take the restaurant's table bookings, checked by hand on 22 Dec 2026. */
+/** Embeds that do not take the restaurant's table bookings, checked by hand on 22 and 23 Dec 2026. */
 const NOT_BOOKING: Record<string, string[]> = {
   'vin-fou': ['tebi'], // walk-in: Tebi only sells its gift cards
   'kims-so-korean-food': ['formitable'], // the WordPress theme loads the Formitable script, with no restaurant id
   'bon-burger': ['zenchef'], // walk-in: site still calls ZenchefSDK.open({ restaurant: 381294 }), which returns HTTP 400 Invalid restaurantId
+  'vis-aan-de-schelde': ['formitable'], // books on Guestplan: a dead Formitable script (18baffa6, 404) is still on the page
 };
 
 export interface Issue {

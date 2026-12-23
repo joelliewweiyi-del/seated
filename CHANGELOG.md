@@ -2,6 +2,11 @@
 
 Generated from data/releases.json by `npm run release -- --sync`. Edit that file, not this one.
 
+## v1.2.3 (2026-12-23): Two more restaurants, and live calendars for Franzen and Wils
+
+- The map now shows 86 dinner spots: added Vis aan de Schelde, with live tables from its Guestplan calendar, and Hakata Senpachi, which you book on its own site.
+- Franzen now shows live tables from its Tebi calendar, and Wils from its Guestplan calendar; before, both only linked to their site.
+
 ## v1.2.2 (2026-12-22): Visual How this works guide
 
 - How this works is now a visual guide in three steps (pick a day, tap a sign, book on their site), built from the map's own day cells, signs and rooms; it replaces a wall of text.

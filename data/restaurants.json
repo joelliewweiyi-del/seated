@@ -2699,9 +2699,9 @@
   {
     "id": "wils",
     "name": "Wils",
-    "platform": "other",
-    "platformUid": null,
-    "website": "https://restaurantwils.nl/",
+    "platform": "guestplan",
+    "platformUid": "73ac5eecbaa886b08ea8b74d844be1a79586458d:52611",
+    "website": "https://www.restaurantwils.nl/homenl",
     "city": "Amsterdam",
     "address": null,
     "hot": 1,
@@ -3212,8 +3212,8 @@
   {
     "id": "franzen",
     "name": "Franzen",
-    "platform": "other",
-    "platformUid": null,
+    "platform": "tebi",
+    "platformUid": "505846_79650b75c6c2288161d49c52106de38e46d8b6a50ac4b5910ea4025b056db901",
     "website": "https://www.franzen.amsterdam",
     "city": "Amsterdam",
     "address": "Johannes Verhulststraat 64-H, 1071 NH Amsterdam"
@@ -3262,5 +3262,23 @@
     "website": "https://www.xiangamsterdam.com",
     "city": "Amsterdam",
     "address": "Oude Doelenstraat 1, 1012 ED Amsterdam"
+  },
+  {
+    "id": "vis-aan-de-schelde",
+    "name": "Vis aan de Schelde",
+    "platform": "guestplan",
+    "platformUid": "69a9109e651e2b5bff8e24944eaa4802730cf997:54982",
+    "website": "https://visaandeschelde.nl/",
+    "city": "Amsterdam",
+    "address": "Scheldeplein 4, 1078 GR Amsterdam"
+  },
+  {
+    "id": "hakata-senpachi",
+    "name": "Hakata Senpachi",
+    "platform": "thefork",
+    "platformUid": null,
+    "website": "https://hakatasenpachi.com/",
+    "city": "Amsterdam",
+    "address": "Wielingenstraat 16, 1078 KK Amsterdam"
   }
 ]

@@ -214,6 +214,13 @@
       "from": "https://www.restaurantgitane.nl/",
       "osm": null
     },
+    "hakata-senpachi": {
+      "phone": "+31206625823",
+      "from": "https://hakatasenpachi.com/",
+      "osm": null,
+      "fixed": true,
+      "note": "Set by hand: its server refuses the script's browser User-Agent. The homepage and the contact page both give 020 662 5823 (23 Dec 2026)."
+    },
     "helling-7": {
       "phone": "+31202279850",
       "from": "https://www.helling7.nl/",
@@ -423,6 +430,11 @@
       "phone": "+31205302010",
       "from": "openstreetmap",
       "osm": "only"
+    },
+    "vis-aan-de-schelde": {
+      "phone": "+31206751583",
+      "from": "https://visaandeschelde.nl/contact/",
+      "osm": null
     },
     "vrr": {
       "phone": "+31202445743",

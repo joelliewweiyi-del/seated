@@ -819,6 +819,25 @@
    ],
    "note": "Page says open daily from 10, no weekday or service detail, no prices. Price: one guest reports a bill of €40 per person (single review, bill may include drinks)"
   },
+  "hakata-senpachi": {
+   "brunch": [],
+   "lunch": false,
+   "price": null,
+   "level": null,
+   "vibe": [
+    "yakitori",
+    "charcoal grill",
+    "sake",
+    "casual"
+   ],
+   "sources": [
+    "https://hakatasenpachi.com/",
+    "https://hakatasenpachi.com/about/",
+    "https://hakatasenpachi.com/menu/",
+    "https://hakatasenpachi.com/contact-and-reservation/"
+   ],
+   "note": "Added 23 Dec 2026. Opens at 17:00 every day, last order 21:30 (Sun 21:00). No per-person price: the menu is skewers by the piece (3.00-7.10) and dishes to combine (noodles 16-17, main dishes 13-21.20), and its desserts have no price."
+  },
   "helling-7": {
    "brunch": null,
    "lunch": true,
@@ -1588,6 +1607,29 @@
    ],
    "note": "Dinner Tu-Sa 18:30-21:00 only. Breakfast only as part of a hotel package at OCCO (another venue). Tagline 'exciting, modest and refined'. No menu prices (menu page not read). Price: the price of the chef's menu has been increased from 185 to 220 euros (article dated 1 Mar 2025)"
   },
+  "vis-aan-de-schelde": {
+   "brunch": [],
+   "lunch": true,
+   "price": {
+    "low": 65,
+    "high": 105
+   },
+   "level": 3,
+   "vibe": [
+    "seafood",
+    "oysters and lobster",
+    "wine pairing",
+    "covered terrace"
+   ],
+   "sources": [
+    "https://visaandeschelde.nl/",
+    "https://visaandeschelde.nl/het-menu/",
+    "https://visaandeschelde.nl/contact/",
+    "https://visaandeschelde.nl/terras/",
+    "https://visaandeschelde.nl/over-ons/"
+   ],
+   "note": "Added 23 Dec 2026. Own menu: chef's menu of 3 courses 65, 4 courses 77.50, 5 courses 90, 6 courses 105 (supplements left out). Kitchen Mon-Fri 12:00-14:30 and 17:30-22:00, Sat 17:30-22:00 (lunch on request), Sun 12:00-20:00. Open since 1999."
+  },
   "vrr": {
    "brunch": null,
    "lunch": null,
@@ -1646,7 +1688,7 @@
   },
   "wils": {
    "brunch": null,
-   "lunch": null,
+   "lunch": true,
    "price": null,
    "level": null,
    "vibe": [
@@ -1656,10 +1698,10 @@
     "roof terrace"
    ],
    "sources": [
-    "https://restaurantwils.nl/",
+    "https://www.restaurantwils.nl/homenl",
     "https://www.theworlds50best.com/discovery/Establishments/Netherlands/Amsterdam/Restaurant-Wils.html"
    ],
-   "note": "Page shows only the name 'Wils Restaurant & Wils Bakery Café' and navigation. No hours, menu or prices. Nothing read. Dec 2026: site shows no content; press prices found were dated or disagreed, not used."
+   "note": "Own site, read 23 Dec 2026: dinner Tue-Sat, lunch Fri and Sat, private dining up to 20. No prices on that page; press prices found were dated or disagreed, not used."
   },
   "xiang": {
    "brunch": [],

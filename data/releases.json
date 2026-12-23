@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.2.3",
+    "date": "2026-12-23",
+    "title": "Two more restaurants, and live calendars for Franzen and Wils",
+    "notes": [
+      "The map now shows 86 dinner spots: added Vis aan de Schelde, with live tables from its Guestplan calendar, and Hakata Senpachi, which you book on its own site.",
+      "Franzen now shows live tables from its Tebi calendar, and Wils from its Guestplan calendar; before, both only linked to their site."
+    ]
+  },
+  {
     "version": "1.2.2",
     "date": "2026-12-22",
     "title": "Visual How this works guide",

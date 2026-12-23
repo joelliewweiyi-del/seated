@@ -222,6 +222,11 @@
     "photo": "https://restaurantgitane.yourhospitalitywebsite.com/upload/heading/image-700x700.jpg",
     "from": "https://www.restaurantgitane.nl/"
   },
+  "hakata-senpachi": {
+    "ig": "hakata_senpachi",
+    "photo": "https://hakatasenpachi.com/wp-content/uploads/2020/07/Hakata-Senpachi-dsc_0791-4000PX-scaled.jpg",
+    "from": "https://hakatasenpachi.com/"
+  },
   "helling-7": {
     "ig": "helling_7",
     "photo": "https://helling7.yourhotelwebsite.com/upload/heading/image-700x700.jpg",
@@ -435,6 +440,11 @@
     "ig": "restaurantvinkeles",
     "photo": "https://www.vinkeles.com/wp-content/uploads/sites/4/2023/11/The-Dylan-Vinkeles_73878_LRS.jpg",
     "from": "https://www.vinkeles.com/"
+  },
+  "vis-aan-de-schelde": {
+    "ig": "visaandeschelde",
+    "photo": "https://visaandeschelde.nl/wp-content/uploads/2026/11/VIS_AD_SCHELDE_241031_DerekZomer-16_hr-kopiecomp-2048x1365.jpg",
+    "from": "https://visaandeschelde.nl/"
   },
   "vrr": {
     "ig": "vrr.rest",

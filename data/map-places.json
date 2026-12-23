@@ -567,6 +567,14 @@
   "source": "google",
   "roof": 18.5
  },
+ "hakata-senpachi": {
+  "lat": 52.344507,
+  "lng": 4.889291,
+  "area": "Scheldebuurt",
+  "kind": "japanese",
+  "source": "google",
+  "roof": 18.5
+ },
  "hatsune": {
   "lat": 52.343086,
   "lng": 4.876247,
@@ -1308,6 +1316,14 @@
   "kind": "fine",
   "source": "google",
   "roof": 19
+ },
+ "vis-aan-de-schelde": {
+  "lat": 52.344642,
+  "lng": 4.890386,
+  "area": "Scheldebuurt",
+  "kind": "fine",
+  "source": "google",
+  "roof": 18.5
  },
  "vrr": {
   "lat": 52.371901,

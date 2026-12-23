@@ -97,6 +97,8 @@ describe('platformDrift', () => {
     expect(platformDrift({ id: 'vin-fou', platform: 'walk-in' }, [{ platform: 'tebi' }])).toBeNull();
     expect(platformDrift({ id: 'kims-so-korean-food', platform: 'other' }, [{ platform: 'formitable' }])).toBeNull();
     expect(platformDrift({ id: 'vin-fou', platform: 'walk-in' }, [{ platform: 'frank' }])).toMatchObject({ severity: 'error' });
+    expect(platformDrift({ id: 'vis-aan-de-schelde', platform: 'Guestplan' }, [{ platform: 'guestplan' }, { platform: 'formitable' }])).toBeNull();
+    expect(platformDrift({ id: 'vis-aan-de-schelde', platform: 'Guestplan' }, [{ platform: 'guestplan' }, { platform: 'tebi' }])).toMatchObject({ severity: 'warn' });
   });
 });
 

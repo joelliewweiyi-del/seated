@@ -9,6 +9,7 @@ import { layoutSigns, type Rect, type SignMarker, type Spot } from '../src/map/s
 import { loadOptOut, loadPlaces } from '../src/server/mapData';
 import { createPlatforms } from '../src/server/platforms/index';
 import { loadCuratedRestaurants } from '../src/server/restaurants';
+import { platformName } from '../src/shared/platforms';
 
 const json = <T>(f: string) => JSON.parse(readFileSync(f, 'utf8')) as T;
 const places = loadPlaces();
@@ -27,11 +28,12 @@ const NO_FIXED_DAYS = new Set(['tannay']);
 /** Sites that refuse to be read by a script, so they have no data/map-about.json entry. None today. */
 const ABOUT_BLOCKED = new Set<string>([]);
 const TEBI_TOKEN = /^\d+_[0-9a-f]{64}$/;
+const GUESTPLAN_UID = /^[0-9a-f]{40}:\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 describe('the live map set', () => {
-  it('is the 84 restaurants seated.food shows', () => {
-    expect(live.length).toBe(84);
+  it('is the 86 restaurants seated.food shows', () => {
+    expect(live.length).toBe(86);
   });
 
   it('every readable Tebi or Frank restaurant knows its opening days (else sold out reads "No tables online")', () => {
@@ -78,6 +80,28 @@ describe('the live map set', () => {
     }
   });
 
+  // Franzen and Wils only linked to their site while they had a calendar Seated can read (browser audit, 23 Dec 2026).
+  it('reads Franzen on Tebi, and Wils and Vis aan de Schelde on Guestplan', () => {
+    for (const [id, platform, uid] of [
+      ['franzen', 'tebi', TEBI_TOKEN],
+      ['wils', 'guestplan', GUESTPLAN_UID],
+      ['vis-aan-de-schelde', 'guestplan', GUESTPLAN_UID],
+    ] as const) {
+      const r = live.find((x) => x.id === id);
+      expect(r?.platform, id).toBe(platform);
+      expect(r?.platformUid, id).toMatch(uid);
+      expect(r && readable(r), id).toBe(true);
+    }
+  });
+
+  // The card says "Books through TheFork": a system Seated cannot read reaches the map as its raw id (23 Dec 2026).
+  it('names every booking system it cannot read, never by its raw id', () => {
+    const ids = new Set(live.filter((r) => !platforms[r.platform]).map((r) => r.platform));
+    expect(ids).toContain('thefork');
+    expect([...ids].filter((id) => platformName(id) === id)).toEqual([]);
+    expect(platformName('thefork')).toBe('TheFork');
+  });
+
   // Seated is a dinner map (Joel, 22 Dec 2026).
   it('keeps the daytime-only Carmen and KIRI off the map and out of every guide', () => {
     const { picks } = json<{ picks: Record<string, string[]> }>('data/map-guides.json');
@@ -101,6 +125,12 @@ describe('every live restaurant is visible on our art', () => {
 
   it('stands on drawn art, never on fog', () => {
     expect(live.filter((r) => !world.covers(places[r.id]!.lat, places[r.id]!.lng)).map((r) => r.id)).toEqual([]);
+  });
+
+  it('shows Hakata Senpachi, booked on its own site, on drawn art next door to Vis aan de Schelde', () => {
+    const r = live.find((x) => x.id === 'hakata-senpachi');
+    expect(r).toMatchObject({ platform: 'thefork', platformUid: null, website: 'https://hakatasenpachi.com/' });
+    expect(world.covers(places['hakata-senpachi']!.lat, places['hakata-senpachi']!.lng)).toBe(true);
   });
 
   type M = SignMarker & { name: string; badge: string; ax: number; ay: number };

@@ -15,6 +15,7 @@ import { track } from './track';
 import { TONIGHT, tonightDay, tonightFilters } from './tonight';
 import { createPlan, getPlan, setPlanVotes, sharePlan, SharePlanBar, togglePlanVote, voterId, VotePill, windowOf, windowText, type Plan } from './plan';
 import { ApiError } from './api';
+import { platformName } from '../shared/platforms';
 import { AlertButton, alertable } from './alerts';
 import './party.css';
 
@@ -180,7 +181,7 @@ function stateLine(r: MapRestaurant, status: Status, date: string, who = 'two'):
     }
     case 'unknown':
       if (walkIn(r)) return 'Walk-in only: no bookings, just go.';
-      return r.readable ? 'We could not read this calendar for that day.' : `Books through ${r.platform === 'other' ? 'its own site' : r.platform}, which we cannot read. Their site has the answer.`;
+      return r.readable ? 'We could not read this calendar for that day.' : `Books through ${r.platform === 'other' ? 'its own site' : platformName(r.platform)}, which we cannot read. Their site has the answer.`;
   }
   const exhaustive: never = status;
   return exhaustive;
@@ -1984,7 +1985,7 @@ function Card({ r, offMap, data, day, status, timeWindow, party, saved, onSave, 
           <p className="meta">
             {walkIn(r)
               ? 'It takes no bookings: you walk in.'
-              : `${r.readable ? `Read from ${r.platform} ${ago(r.readAt)}, for ${partyWord(data)} people.` : `We can't read ${r.platform === 'other' ? 'this booking system' : r.platform} yet.`} Another party size: their booking page shows it. You always book with the restaurant itself.`}
+              : `${r.readable ? `Read from ${r.platform} ${ago(r.readAt)}, for ${partyWord(data)} people.` : `We can't read ${r.platform === 'other' ? 'this booking system' : platformName(r.platform)} yet.`} Another party size: their booking page shows it. You always book with the restaurant itself.`}
           </p>
           {CONTACT && (
             <p className="meta">
