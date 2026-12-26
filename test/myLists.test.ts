@@ -1,7 +1,7 @@
 // Alerts for your own lists (src/server/myLists.ts): each restaurant on your seated.food lists gets a prime-time
 // watch, alerts only. These hold the lines that keep it safe: it never auto-books, never touches a watch you made,
 // keeps your paused and booked ones as they are, and a failed read removes nothing.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { Store } from '../src/server/db';
 import { fetchMyPlaces, LIST_SOURCE, MAX_LIST_WATCHES, syncListWatches } from '../src/server/myLists';
 import { createSeatedApi } from '../src/server/seatedApiDev';
@@ -68,6 +68,9 @@ describe('list watches', () => {
     expect(out.skipped).toHaveLength(5);
   });
 });
+
+// The first project builds the Postgres template all others copy: setup, not part of any test's 5 s.
+beforeAll(async () => void (await createSeatedApi()));
 
 describe('reading your lists', () => {
   it('reads every place on every list of your character, through the public API with your key', async () => {

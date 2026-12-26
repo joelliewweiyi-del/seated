@@ -1,20 +1,27 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Runs against the demo server: fake restaurants, in-memory database, no real requests.
+// Runs against the demo server: fake restaurants, in-memory database, no real requests. Every worker has a server of
+// its own, so tests that run at the same time never see each other's tables, watches or characters.
 const PORT = 4399;
+const WORKERS = 4;
 
 export default defineConfig({
   testDir: 'e2e',
-  fullyParallel: false,
-  workers: 1,
+  globalSetup: './e2e/global-setup.ts',
+  fullyParallel: true,
+  workers: WORKERS,
+  forbidOnly: !!process.env.CI,
   reporter: 'list',
-  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT + Number(process.env.TEST_PARALLEL_INDEX ?? 0)}`, // set by Playwright in each worker
+    trace: 'retain-on-failure',
+  },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
+  webServer: Array.from({ length: WORKERS }, (_, i) => ({
     command: 'npx tsx --disable-warning=ExperimentalWarning src/server/main.ts --demo',
-    env: { PORT: String(PORT) },
-    url: `http://127.0.0.1:${PORT}/api/state`,
+    env: { PORT: String(PORT + i) },
+    url: `http://127.0.0.1:${PORT + i}/api/state`,
     reuseExistingServer: false,
     timeout: 60_000,
-  },
+  })),
 });

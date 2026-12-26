@@ -1,7 +1,7 @@
 // The nightly backup of the map's Supabase project (scripts/api-backup.ts) must bring everything back: characters
 // (their key still opens them), lists, reports, friendships and saved places. Run in PGlite with the real supabase/schema.sql.
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createSeatedApi } from '../src/server/seatedApiDev';
 import { DUMP_SQL, restoreSql, type Backup } from '../src/server/apiBackup';
 import { localDate } from '../src/server/time';
@@ -11,6 +11,9 @@ async function ok<T = any>(api: Awaited<ReturnType<typeof createSeatedApi>>, fn:
   if (r.status !== 200) throw new Error(`${fn}: ${JSON.stringify(r.body)}`);
   return r.body as T;
 }
+
+// The first project builds the Postgres template all others copy: setup, not part of any test's 5 s.
+beforeAll(async () => void (await createSeatedApi()));
 
 describe('Supabase backup', () => {
   it('a dump restored into an empty project gives back every character, list and report; the key still works', async () => {

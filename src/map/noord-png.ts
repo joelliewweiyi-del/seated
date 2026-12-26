@@ -20,13 +20,20 @@ export function readPNG(png: Buffer): IndexedPNG {
   }
   const raw = inflateSync(Buffer.concat(idat)), pixels = new Uint8Array(w * h);
   const stride = Math.ceil(w * depth / 8), bytes = new Uint8Array(stride * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < stride; x++) {
-    const i = y * stride + x, f = raw[y * (stride + 1)]!;
-    const a = x ? bytes[i - 1]! : 0, b = y ? bytes[i - stride]! : 0, c = x && y ? bytes[i - stride - 1]! : 0;
-    const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-    const pred = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f];
-    if (pred === undefined) throw new Error('Invalid PNG filter');
-    bytes[i] = (raw[y * (stride + 1) + 1 + x]! + pred) & 255;
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)]!;
+    if (f > 4) throw new Error('Invalid PNG filter');
+    for (let x = 0; x < stride; x++) {
+      const i = y * stride + x;
+      const a = x ? bytes[i - 1]! : 0, b = y ? bytes[i - stride]! : 0;
+      let pred = f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : 0;
+      if (f === 4) {
+        const c = x && y ? bytes[i - stride - 1]! : 0;
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        pred = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      bytes[i] = (raw[y * (stride + 1) + 1 + x]! + pred) & 255;
+    }
   }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const b = bytes[y * stride + Math.floor(x * depth / 8)]!;

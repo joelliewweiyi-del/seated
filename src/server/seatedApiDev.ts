@@ -33,9 +33,22 @@ export interface SeatedApi {
   rpc(fn: string, args: Record<string, unknown>, ip?: string): Promise<RpcAnswer>;
 }
 
-export async function createSeatedApi(): Promise<SeatedApi> {
+/** An empty project with the schema applied, as a data directory. */
+async function buildTemplate(): Promise<Blob> {
   const db = await PGlite.create({ extensions: { pgcrypto } });
   await db.exec(readFileSync(SCHEMA, 'utf8'));
+  const dir = await db.dumpDataDir('none');
+  await db.close();
+  return dir;
+}
+
+// Creating a Postgres cluster takes 1 to 2 s, loading a finished one about 0.3 s: each process creates it once, and
+// every project starts from its own copy.
+let template: Promise<Blob> | undefined;
+
+export async function createSeatedApi(): Promise<SeatedApi> {
+  template ??= buildTemplate();
+  const db = await PGlite.create({ extensions: { pgcrypto }, loadDataDir: await template });
   // What the public key may call: exactly the functions granted to anon.
   const rows = await db.query<{ name: string; argnames: string[] | null; argtypes: string }>(
     `select p.proname as name, p.proargnames as argnames, pg_get_function_identity_arguments(p.oid) as argtypes

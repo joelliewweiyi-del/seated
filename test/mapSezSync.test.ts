@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { deflateSync } from 'node:zlib';
-import { World, type SezManifest } from '../src/map/world';
+import { readPNG } from '../src/map/noord-png';
+import { missingArt } from '../src/map/render';
+import type { SezManifest } from '../src/map/world';
 
 const disk = vi.hoisted(() => new Map<string, Buffer>());
 
@@ -158,4 +160,20 @@ it.each([
   serve({ page, data });
   await expect(sync()).rejects.toThrow();
   expect(disk.has(`${OUT}/manifest.json`)).toBe(false);
+});
+
+// Spec 2: the mask marks a cell as art when more than half of it is drawn, so the map's own check (missingArt) finds
+// nothing missing in the overview the mask was made from. test/overview.test.ts builds its image on this rule.
+it.each([0, 1, 2, 3, 4])('makes a mask that its own overview passes whole (PNG filter %i)', async (filter) => {
+  const png = overview(filter);
+  serve({ png });
+  await sync();
+  const { mask, hi } = manifest();
+  const bits = Uint8Array.from(Buffer.from(mask.bits, 'base64'));
+  expect([mask.mw, mask.mh, ...bits]).toEqual([3, 2, 0b101010]); // 33/64, 5/8 and 1/1 drawn; not 32/64 or 4/8
+  const { w, h, pixels, alpha } = readPNG(png);
+  const drawn = pixels.map((p) => +(alpha[p]! > 0));
+  const k = mask.cell / (hi.w / w);
+  expect(missingArt(drawn, w, h, { ...mask, bits }, k)).toBe(0);
+  expect(missingArt(drawn.fill(0, 8 * w), w, h, { ...mask, bits }, k)).toBeCloseTo(2 / 3); // the last row cut off
 });
