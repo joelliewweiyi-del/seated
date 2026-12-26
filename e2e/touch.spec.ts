@@ -313,7 +313,15 @@ test('lists still scroll under a thumb though the page itself never pans', async
   await expect(page.locator('.rows')).toBeVisible();
   const top = () => page.locator('.list').evaluate((e) => e.scrollTop);
   expect(await top()).toBe(0);
-  await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: 700, yDistance: -300, gestureSourceType: 'touch', speed: 1200 });
+  // Real touch events: Input.synthesizeScrollGesture scrolls no page at all on Linux Chromium 153 (26 Dec 2026).
+  let p = { x: 195, y: 700, id: 1 };
+  await touch(cdp, 'touchStart', [p]);
+  for (let k = 1; k <= 15; k++) {
+    p = { ...p, y: p.y - 20 };
+    await touch(cdp, 'touchMove', [p]);
+    await frame(page);
+  }
+  await touch(cdp, 'touchEnd', [p]);
   await expect.poll(top).toBeGreaterThan(100);
   expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
 });
